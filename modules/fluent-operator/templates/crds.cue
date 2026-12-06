@@ -47,6 +47,14 @@ customresourcedefinition: "clusterfilters.fluentbit.fluent.io": {
 					spec: {
 						description: "Specification of desired Filter configuration."
 						properties: {
+							afterNamespaceFilters: {
+								description: """
+									AfterNamespaceFilters places a ClusterFilter after the namespaced Filters in the pipeline,
+									so it processes records after they have been through them. ClusterFilters run before the
+									namespaced Filters by default. Only applies to ClusterFilters, a namespaced Filter that sets it is rejected.
+									"""
+								type: "boolean"
+							}
 							filters: {
 								description: "A set of filter plugins in order."
 								items: {
@@ -122,6 +130,78 @@ customresourcedefinition: "clusterfilters.fluentbit.fluent.io": {
 													"x-kubernetes-preserve-unknown-fields": true
 												}
 											}
+											type: "object"
+										}
+										geoip2: {
+											description: "GeoIP2 defines a GeoIP2 Filter configuration."
+											properties: {
+												alias: {
+													description: "Alias for the plugin"
+													type:        "string"
+												}
+												database: {
+													description: """
+														Path to the MMDB database file (.mmdb), e.g. /fluent-bit/geoip/GeoLite2-City.mmdb.
+														The file can be mounted into the Fluent Bit pod with the volumes and volumeMounts of the FluentBit resource.
+														"""
+													minLength: 1
+													type:      "string"
+												}
+												lookupKeys: {
+													description: "Keys of the record whose value is an IP address to look up."
+													items: {
+														pattern: #"^\S+$"#
+														type:    "string"
+													}
+													minItems: 1
+													type:     "array"
+												}
+												records: {
+													description: "Keys to append to the record, with the value looked up in the database."
+													items: {
+														description: "GeoIP2Record appends Key to the record, with the value found at Value in the database for the IP address in LookupKey."
+														properties: {
+															key: {
+																description: "Key appended to the record."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															lookupKey: {
+																description: "Lookup key holding the IP address to look up. It must be one of lookupKeys, otherwise the value is null."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															value: {
+																description: """
+																	Path of the value in the database, written as %{path}, e.g. %{country.names.en} or %{location.latitude}.
+																	The path is 1 to 63 printable ASCII characters long, without spaces.
+																	Fluent Bit splits it on dots into at most 9 segments, so any further dots stay in the last segment.
+																	"""
+																pattern: #"^%\{[!-|~]{1,63}\}$"#
+																type:    "string"
+															}
+														}
+														required: [
+															"key",
+															"lookupKey",
+															"value",
+														]
+														type: "object"
+													}
+													minItems: 1
+													type:     "array"
+												}
+												retryLimit: {
+													description: "RetryLimit describes how many times fluent-bit should retry to send data to a specific output. If set to false fluent-bit will try indefinitely. If set to any integer N>0 it will try at most N+1 times. Leading zeros are not allowed (values such as 007, 0150, 01 do not work). If this property is not defined fluent-bit will use the default value: 1."
+													pattern:     "^(((f|F)alse)|(no_limits)|(no_retries)|([1-9]+[0-9]*))$"
+													type:        "string"
+												}
+											}
+											required: [
+												"database",
+												"lookupKeys",
+												"records",
+											]
 											type: "object"
 										}
 										grep: {
@@ -414,6 +494,23 @@ customresourcedefinition: "clusterfilters.fluentbit.fluent.io": {
 													items: type: "string"
 													type: "array"
 												}
+												flushIntervalNsec: {
+													description: "The interval for metrics emission, in nanoseconds. Works together with flushIntervalSec."
+													format:      "int32"
+													maximum:     999999999
+													minimum:     0
+													type:        "integer"
+												}
+												flushIntervalSec: {
+													description: """
+														The interval for metrics emission, in seconds. If flushIntervalSec and flushIntervalNsec are both
+														unset or 0, metrics are emitted right after each filter match. Otherwise they are emitted at
+														this interval, which lowers resource usage under high load.
+														"""
+													format:  "int32"
+													minimum: 0
+													type:    "integer"
+												}
 												kubernetesMode: {
 													description: """
 														If enabled, it will automatically put pod_id, pod_name, namespace_name, docker_id and container_name
@@ -537,6 +634,15 @@ customresourcedefinition: "clusterfilters.fluentbit.fluent.io": {
 													type:                    "object"
 													"x-kubernetes-map-type": "atomic"
 												}
+												scriptNamespace: {
+													description: """
+														Namespace of the ConfigMap that holds the script. Only used by a ClusterFilter,
+														where it defaults to the namespace of the ClusterFluentBitConfig. A namespaced
+														Filter always reads the ConfigMap from its own namespace and ignores this field.
+														When the operator only watches some namespaces, this must be one of them.
+														"""
+													type: "string"
+												}
 												timeAsTable: {
 													description: """
 														By default when the Lua script is invoked, the record timestamp is passed as a
@@ -586,11 +692,19 @@ customresourcedefinition: "clusterfilters.fluentbit.fluent.io": {
 															}
 															keyDoesNotExist: {
 																additionalProperties: type: "string"
-																description: "Is true if KEY does not exist"
-																type:        "object"
+																description: """
+																	Is true if KEY does not exist.
+																	Deprecated: Fluent Bit only reads the key, so the value of each entry is
+																	ignored. Use KeyNotExists instead.
+																	"""
+																type: "object"
 															}
 															keyExists: {
 																description: "Is true if KEY exists"
+																type:        "string"
+															}
+															keyNotExists: {
+																description: "Is true if KEY does not exist. Same as KeyDoesNotExist, but takes only the key."
 																type:        "string"
 															}
 															keyValueDoesNotEqual: {
@@ -925,6 +1039,44 @@ customresourcedefinition: "clusterfilters.fluentbit.fluent.io": {
 											}
 											type: "object"
 										}
+										sysinfo: {
+											description: "Sysinfo defines a Sysinfo Filter configuration."
+											properties: {
+												alias: {
+													description: "Alias for the plugin"
+													type:        "string"
+												}
+												fluentBitVersionKey: {
+													description: "Key to append the Fluent Bit version under."
+													type:        "string"
+												}
+												hostnameKey: {
+													description: """
+														Key to append the hostname under. In Kubernetes this is the hostname of the Fluent Bit pod,
+														which is the pod name unless hostNetwork is enabled, in which case it is the node hostname.
+														"""
+													type: "string"
+												}
+												kernelVersionKey: {
+													description: "Key to append the kernel version under. Only supported on Linux."
+													type:        "string"
+												}
+												osNameKey: {
+													description: "Key to append the operating system name under, e.g. linux."
+													type:        "string"
+												}
+												osVersionKey: {
+													description: "Key to append the operating system version under. Only supported on Linux."
+													type:        "string"
+												}
+												retryLimit: {
+													description: "RetryLimit describes how many times fluent-bit should retry to send data to a specific output. If set to false fluent-bit will try indefinitely. If set to any integer N>0 it will try at most N+1 times. Leading zeros are not allowed (values such as 007, 0150, 01 do not work). If this property is not defined fluent-bit will use the default value: 1."
+													pattern:     "^(((f|F)alse)|(no_limits)|(no_retries)|([1-9]+[0-9]*))$"
+													type:        "string"
+												}
+											}
+											type: "object"
+										}
 										throttle: {
 											description: "Throttle defines a Throttle configuration."
 											properties: {
@@ -958,6 +1110,169 @@ customresourcedefinition: "clusterfilters.fluentbit.fluent.io": {
 												}
 											}
 											type: "object"
+										}
+										typeConverter: {
+											description: "TypeConverter defines a Type Converter Filter configuration."
+											properties: {
+												alias: {
+													description: "Alias for the plugin"
+													type:        "string"
+												}
+												floatKeys: {
+													description: "Conversions of keys whose value is a float."
+													items: {
+														description: "TypeConversion converts the value of FromKey to Type and appends it to the record as ToKey."
+														properties: {
+															fromKey: {
+																description: "Key whose value is converted."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															toKey: {
+																description: "Key the converted value is appended under."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															type: {
+																description: "Data type the value is converted to."
+																enum: [
+																	"int",
+																	"uint",
+																	"float",
+																	"string",
+																]
+																type: "string"
+															}
+														}
+														required: [
+															"fromKey",
+															"toKey",
+															"type",
+														]
+														type: "object"
+													}
+													minItems: 1
+													type:     "array"
+												}
+												intKeys: {
+													description: "Conversions of keys whose value is an integer."
+													items: {
+														description: "TypeConversion converts the value of FromKey to Type and appends it to the record as ToKey."
+														properties: {
+															fromKey: {
+																description: "Key whose value is converted."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															toKey: {
+																description: "Key the converted value is appended under."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															type: {
+																description: "Data type the value is converted to."
+																enum: [
+																	"int",
+																	"uint",
+																	"float",
+																	"string",
+																]
+																type: "string"
+															}
+														}
+														required: [
+															"fromKey",
+															"toKey",
+															"type",
+														]
+														type: "object"
+													}
+													minItems: 1
+													type:     "array"
+												}
+												retryLimit: {
+													description: "RetryLimit describes how many times fluent-bit should retry to send data to a specific output. If set to false fluent-bit will try indefinitely. If set to any integer N>0 it will try at most N+1 times. Leading zeros are not allowed (values such as 007, 0150, 01 do not work). If this property is not defined fluent-bit will use the default value: 1."
+													pattern:     "^(((f|F)alse)|(no_limits)|(no_retries)|([1-9]+[0-9]*))$"
+													type:        "string"
+												}
+												strKeys: {
+													description: "Conversions of keys whose value is a string."
+													items: {
+														description: "TypeConversion converts the value of FromKey to Type and appends it to the record as ToKey."
+														properties: {
+															fromKey: {
+																description: "Key whose value is converted."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															toKey: {
+																description: "Key the converted value is appended under."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															type: {
+																description: "Data type the value is converted to."
+																enum: [
+																	"int",
+																	"uint",
+																	"float",
+																	"string",
+																]
+																type: "string"
+															}
+														}
+														required: [
+															"fromKey",
+															"toKey",
+															"type",
+														]
+														type: "object"
+													}
+													minItems: 1
+													type:     "array"
+												}
+												uintKeys: {
+													description: "Conversions of keys whose value is an unsigned integer."
+													items: {
+														description: "TypeConversion converts the value of FromKey to Type and appends it to the record as ToKey."
+														properties: {
+															fromKey: {
+																description: "Key whose value is converted."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															toKey: {
+																description: "Key the converted value is appended under."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															type: {
+																description: "Data type the value is converted to."
+																enum: [
+																	"int",
+																	"uint",
+																	"float",
+																	"string",
+																]
+																type: "string"
+															}
+														}
+														required: [
+															"fromKey",
+															"toKey",
+															"type",
+														]
+														type: "object"
+													}
+													minItems: 1
+													type:     "array"
+												}
+											}
+											type: "object"
+											"x-kubernetes-validations": [{
+												message: "set at least one of intKeys, uintKeys, floatKeys and strKeys"
+												rule:    "has(self.intKeys) || has(self.uintKeys) || has(self.floatKeys) || has(self.strKeys)"
+											}]
 										}
 										wasm: {
 											description: "Wasm defines a Wasm configuration."
@@ -1032,7 +1347,7 @@ customresourcedefinition: "clusterfilters.fluentbit.fluent.io": {
 								type: "string"
 							}
 							ordinal: {
-								description: "An ordinal to influence filter ordering"
+								description: "An ordinal to influence filter ordering. ClusterFilters are ordered within their group, the ones that run before the namespaced Filters and the ones that run after them"
 								format:      "int32"
 								type:        "integer"
 							}
@@ -1961,6 +2276,17 @@ customresourcedefinition: "clusterfluentbitconfigs.fluentbit.fluent.io": {
 										description: "Per-namespace re-emitter configuration"
 										type:        "string"
 									}
+									emitterRuleKey: {
+										description: """
+											Record accessor the per-namespace rewrite_tag rule matches the namespace name against.
+											Set it when the kubernetes metadata is not nested under the "kubernetes" key, for example
+											"$kubernetes_namespace_name". The leading "$" is optional. A FluentBitConfig's value wins over the
+											ClusterFluentBitConfig's, which wins over the default "$kubernetes['namespace_name']".
+											The key must exist before namespaced filters run, so flatten the record in a ClusterFilter.
+											"""
+										pattern: #"^\S+$"#
+										type:    "string"
+									}
 									emitterStorageType: type: "string"
 									enableChunkTrace: {
 										description: "Enable input/output tracing on debug images, controlled more granualry via the http API"
@@ -2176,6 +2502,20 @@ customresourcedefinition: "clusterfluentdconfigs.fluentd.fluent.io": {
 					spec: {
 						description: "ClusterFluentdConfigSpec defines the desired state of ClusterFluentdConfig"
 						properties: {
+							catchAllFilterOrder: {
+								default: "last"
+								description: """
+									CatchAllFilterOrder controls where filters with the catch-all tag "**" go
+									within a label section. "last" (default) puts them after the other filters.
+									"id" orders them by @id like any other filter, so a "**" filter can run
+									between other filters. Matches with "**" always stay last.
+									"""
+								enum: [
+									"last",
+									"id",
+								]
+								type: "string"
+							}
 							clusterFilterSelector: {
 								description: "Select cluster filter plugins"
 								properties: {
@@ -2777,6 +3117,159 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 								}
 								type: "object"
 							}
+							kafka: {
+								description: "Kafka defines the Kafka input plugin configuration"
+								properties: {
+									brokers: {
+										description: "Single entry or list of comma-separated Kafka brokers, e.g: 192.168.1.3:9092,192.168.1.4:9092."
+										minLength:   1
+										type:        "string"
+									}
+									bufferMaxSize: {
+										description: """
+											Maximum amount of data fetched from Kafka and ingested in one poll, defaults to 4M.
+											Set it to 0 for no limit.
+											"""
+										pattern: #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+										type:    "string"
+									}
+									clientId: {
+										description: "Kafka client ID, defaults to fluent-bit."
+										type:        "string"
+									}
+									enableAutoCommit: {
+										description: "Rely on Kafka auto-commit and commit messages in batches instead of committing each message, defaults to false."
+										type:        "boolean"
+									}
+									format: {
+										description: """
+											Format of the message payload. none stores the payload as a string, json parses it into a map
+											and falls back to a string if it is not valid JSON. Defaults to none.
+											"""
+										enum: [
+											"none",
+											"json",
+										]
+										type: "string"
+									}
+									groupId: {
+										description: "Kafka consumer group ID, defaults to fluent-bit."
+										type:        "string"
+									}
+									memBufLimit: {
+										description: """
+											Limit of memory the input can use for records that are not flushed yet, e.g. 50M.
+											When the limit is reached, the input stops polling Kafka until the records are flushed.
+											Only applies to memory buffering.
+											"""
+										pattern: #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+										type:    "string"
+									}
+									pauseOnChunksOverlimit: {
+										description: """
+											Pause the input, so it stops polling Kafka, when the number of chunks loaded in memory reaches
+											storage.max_chunks_up of the service. Only applies to filesystem buffering, defaults to off.
+											"""
+										enum: [
+											"on",
+											"off",
+										]
+										type: "string"
+									}
+									pollMs: {
+										description: "Time in milliseconds between checks for new messages, defaults to 500."
+										format:      "int32"
+										minimum:     1
+										type:        "integer"
+									}
+									pollTimeoutMs: {
+										description: """
+											Timeout in milliseconds for each Kafka consumer poll, defaults to 1.
+											Only takes effect when threaded is enabled. A higher value, such as 1.5x to 2x rdkafka.fetch.wait.max.ms,
+											lets the consumer benefit from Kafka's batching.
+											"""
+										format:  "int32"
+										minimum: 0
+										type:    "integer"
+									}
+									rdkafka: {
+										additionalProperties: type: "string"
+										description: "Librdkafka properties of the consumer, for example auto.offset.reset or security.protocol."
+										type:        "object"
+									}
+									rdkafkaSecrets: {
+										additionalProperties: {
+											description: "Secret defines the key of a value."
+											properties: valueFrom: {
+												description: "ValueSource defines how to find a value's key."
+												properties: secretKeyRef: {
+													description: "Selects a key of a secret in the pod's namespace"
+													properties: {
+														key: {
+															description: "The key of the secret to select from.  Must be a valid secret key."
+															type:        "string"
+														}
+														name: {
+															default: ""
+															description: """
+																Name of the referent.
+																This field is effectively required, but due to backwards compatibility is
+																allowed to be empty. Instances of this type with an empty value here are
+																almost certainly wrong.
+																More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+																"""
+															type: "string"
+														}
+														optional: {
+															description: "Specify whether the Secret or its key must be defined"
+															type:        "boolean"
+														}
+													}
+													required:                ["key"]
+													type:                    "object"
+													"x-kubernetes-map-type": "atomic"
+												}
+												type: "object"
+											}
+											type: "object"
+										}
+										description: """
+											Librdkafka properties whose values are read from a Secret, for example sasl.username or sasl.password.
+											A property set in both rdkafka and rdkafkaSecrets takes its value from rdkafkaSecrets.
+											"""
+										type: "object"
+									}
+									storageType: {
+										description: """
+											Buffering mechanism of the input, memory or filesystem, defaults to memory.
+											Filesystem buffering requires storage.path to be set in the service.
+											"""
+										enum: [
+											"filesystem",
+											"memory",
+										]
+										type: "string"
+									}
+									tag: {
+										description: "Tag name associated to all records coming from this plugin."
+										type:        "string"
+									}
+									threaded: {
+										description: "Run the input in its own thread instead of the main event loop, see pollTimeoutMs."
+										type:        "boolean"
+									}
+									topics: {
+										description: "Single entry or list of comma-separated topics that Fluent Bit will subscribe to."
+										minLength:   1
+										type:        "string"
+									}
+								}
+								required: [
+									"brokers",
+									"topics",
+								]
+								type: "object"
+							}
 							kubernetesEvents: {
 								description: "KubernetesEvents defines the KubernetesEvents input plugin configuration"
 								properties: {
@@ -3002,6 +3495,142 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 								description:                            "Processors defines the processors configuration"
 								type:                                   "object"
 								"x-kubernetes-preserve-unknown-fields": true
+							}
+							prometheusRemoteWrite: {
+								description: "PrometheusRemoteWrite defines the Prometheus Remote Write input plugin configuration"
+								properties: {
+									bufferChunkSize: {
+										description: "Size of the chunks allocated to read a request, up to bufferMaxSize, defaults to 512K."
+										pattern:     #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+										type:        "string"
+									}
+									bufferMaxSize: {
+										description: "Maximum size of a remote write request, defaults to 4M."
+										pattern:     #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+										type:        "string"
+									}
+									listen: {
+										description: "The address to listen on, defaults to 0.0.0.0."
+										type:        "string"
+									}
+									port: {
+										description: """
+											The port for Fluent Bit to listen on, defaults to 8080.
+											Also add it to the ports of the FluentBit resource so that the Fluent Bit Service exposes it.
+											"""
+										format:  "int32"
+										maximum: 65535
+										minimum: 1
+										type:    "integer"
+									}
+									successfulResponseCode: {
+										description: "HTTP status code returned for a successfully ingested request, defaults to 201."
+										enum: [
+											200,
+											201,
+											204,
+										]
+										format: "int32"
+										type:   "integer"
+									}
+									tag: {
+										description: "Tag name associated to all metrics coming from this plugin."
+										type:        "string"
+									}
+									threaded: {
+										description: "Run the input in its own thread instead of the main event loop."
+										type:        "boolean"
+									}
+									tls: {
+										description: "TLS settings of the listener. Set crtFile and keyFile to accept remote write requests over HTTPS."
+										properties: {
+											caFile: {
+												description: "Absolute path to CA certificate file"
+												type:        "string"
+											}
+											caPath: {
+												description: "Absolute path to scan for certificate files"
+												type:        "string"
+											}
+											crtFile: {
+												description: "Absolute path to Certificate file"
+												type:        "string"
+											}
+											debug: {
+												description: """
+													Set TLS debug verbosity level.
+													It accept the following values: 0 (No debug), 1 (Error), 2 (State change), 3 (Informational) and 4 Verbose
+													"""
+												enum: [
+													0,
+													1,
+													2,
+													3,
+													4,
+												]
+												format: "int32"
+												type:   "integer"
+											}
+											keyFile: {
+												description: "Absolute path to private Key file"
+												type:        "string"
+											}
+											keyPassword: {
+												description: "Optional password for tls.key_file file"
+												properties: valueFrom: {
+													description: "ValueSource defines how to find a value's key."
+													properties: secretKeyRef: {
+														description: "Selects a key of a secret in the pod's namespace"
+														properties: {
+															key: {
+																description: "The key of the secret to select from.  Must be a valid secret key."
+																type:        "string"
+															}
+															name: {
+																default: ""
+																description: """
+																	Name of the referent.
+																	This field is effectively required, but due to backwards compatibility is
+																	allowed to be empty. Instances of this type with an empty value here are
+																	almost certainly wrong.
+																	More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+																	"""
+																type: "string"
+															}
+															optional: {
+																description: "Specify whether the Secret or its key must be defined"
+																type:        "boolean"
+															}
+														}
+														required:                ["key"]
+														type:                    "object"
+														"x-kubernetes-map-type": "atomic"
+													}
+													type: "object"
+												}
+												type: "object"
+											}
+											verify: {
+												description: "Force certificate validation"
+												type:        "boolean"
+											}
+											vhost: {
+												description: "Hostname to be used for TLS SNI extension"
+												type:        "string"
+											}
+										}
+										type: "object"
+									}
+									uri: {
+										description: """
+											The HTTP path that accepts remote write requests, e.g. /api/prom/push.
+											If not set, requests are accepted on any path.
+											"""
+										pattern: #"^/\S*$"#
+										type:    "string"
+									}
+								}
+								type: "object"
 							}
 							prometheusScrapeMetrics: {
 								description: "PrometheusScrapeMetrics  defines Prometheus Scrape Metrics Input configuration."
@@ -4251,6 +4880,76 @@ customresourcedefinition: "clusterinputs.fluentd.fluent.io": {
 										}
 										type: "object"
 									}
+									prometheus: {
+										description: "prometheus plugin, serves the metrics endpoint"
+										properties: {
+											aggregatedMetricsPath: {
+												description: "The HTTP path of the endpoint that aggregates the metrics of all workers. Defaults to /aggregated_metrics."
+												type:        "string"
+											}
+											bind: {
+												description: "The bind address to listen to. Defaults to 127.0.0.1, so set it to 0.0.0.0 to scrape from outside the pod."
+												type:        "string"
+											}
+											contentEncoding: {
+												description: "The encoding of the exposed metrics."
+												enum: [
+													"identity",
+													"gzip",
+												]
+												type: "string"
+											}
+											metricsPath: {
+												description: "The HTTP path of the metrics endpoint. Defaults to /metrics."
+												type:        "string"
+											}
+											port: {
+												description: """
+													The port to listen to. Defaults to 24231. Use 2021 to serve the metrics on the "metrics" port
+													that the operator already exposes on the Fluentd pods.
+													"""
+												format: "int64"
+												type:   "integer"
+											}
+										}
+										type: "object"
+									}
+									prometheusMonitor: {
+										description: "prometheus_monitor plugin, collects buffer and retry metrics"
+										properties: {
+											interval: {
+												description: "The interval in seconds between metric updates. Defaults to 5."
+												format:      "int32"
+												type:        "integer"
+											}
+											labels: {
+												additionalProperties: type: "string"
+												description: "Additional labels added to the metrics."
+												type:        "object"
+											}
+										}
+										type: "object"
+									}
+									prometheusOutputMonitor: {
+										description: "prometheus_output_monitor plugin, collects output plugin metrics"
+										properties: {
+											gaugeAll: {
+												description: "Whether to expose the counters as gauges. Defaults to true."
+												type:        "boolean"
+											}
+											interval: {
+												description: "The interval in seconds between metric updates. Defaults to 5."
+												format:      "int32"
+												type:        "integer"
+											}
+											labels: {
+												additionalProperties: type: "string"
+												description: "Additional labels added to the metrics."
+												type:        "object"
+											}
+										}
+										type: "object"
+									}
 									sample: {
 										description: "in_sample plugin"
 										properties: {
@@ -5143,6 +5842,87 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 								]
 								type: "object"
 							}
+							azureLogsIngestion: {
+								description: "AzureLogsIngestion defines AzureLogsIngestion Output Configuration"
+								properties: {
+									clientID: {
+										description: "Azure Active Directory application (client) ID"
+										type:        "string"
+									}
+									clientSecret: {
+										description: "Azure Active Directory application client secret"
+										properties: valueFrom: {
+											description: "ValueSource defines how to find a value's key."
+											properties: secretKeyRef: {
+												description: "Selects a key of a secret in the pod's namespace"
+												properties: {
+													key: {
+														description: "The key of the secret to select from.  Must be a valid secret key."
+														type:        "string"
+													}
+													name: {
+														default: ""
+														description: """
+															Name of the referent.
+															This field is effectively required, but due to backwards compatibility is
+															allowed to be empty. Instances of this type with an empty value here are
+															almost certainly wrong.
+															More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+															"""
+														type: "string"
+													}
+													optional: {
+														description: "Specify whether the Secret or its key must be defined"
+														type:        "boolean"
+													}
+												}
+												required:                ["key"]
+												type:                    "object"
+												"x-kubernetes-map-type": "atomic"
+											}
+											type: "object"
+										}
+										type: "object"
+									}
+									compress: {
+										description: "Enable gzip compression of the request body."
+										type:        "boolean"
+									}
+									dceURL: {
+										description: "Data Collection Endpoint (DCE) URL"
+										type:        "string"
+									}
+									dcrID: {
+										description: "Data Collection Rule (DCR) immutable ID"
+										type:        "string"
+									}
+									tableName: {
+										description: "Name of the destination table the records are ingested into"
+										type:        "string"
+									}
+									tenantID: {
+										description: "Azure Active Directory tenant ID"
+										type:        "string"
+									}
+									timeGenerated: {
+										description: "If set, overrides the timeKey value with the `time-generated-field` HTTP header value."
+										type:        "boolean"
+									}
+									timeKey: {
+										description: "Specify the name of the key where the timestamp is stored."
+										type:        "string"
+									}
+								}
+								required: [
+									"clientID",
+									"clientSecret",
+									"dceURL",
+									"dcrID",
+									"tableName",
+									"tenantID",
+								]
+								type: "object"
+							}
 							cloudWatch: {
 								description: "CloudWatch defines CloudWatch Output Configuration"
 								properties: {
@@ -5870,6 +6650,10 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 										description: "The character to separate each pair. Applicable only if format is ltsv."
 										type:        "string"
 									}
+									mkdir: {
+										description: "Recursively create the output directory if it does not exist. The directories are created with permissions 0755."
+										type:        "boolean"
+									}
 									path: {
 										description: "Absolute directory path to store files. If not set, Fluent Bit will write the files on it's own positioned directory."
 										type:        "string"
@@ -5961,6 +6745,14 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 							forward: {
 								description: "Forward defines Forward Output configuration."
 								properties: {
+									compress: {
+										description: """
+											Set to gzip to enable gzip compression. Incompatible with timeAsInteger set to true and with tags
+											set dynamically using the Rewrite Tag filter. Requires Fluentd server v0.14.7 or later.
+											"""
+										enum: ["gzip"]
+										type: "string"
+									}
 									emptySharedKey: {
 										description: "Use this option to connect to Fluentd with a zero-length secret."
 										type:        "boolean"
@@ -6223,6 +7015,10 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 											}
 										}
 										type: "object"
+									}
+									totalLimitSize: {
+										description: "Limit the maximum number of Chunks in the filesystem for the current output logical destination."
+										type:        "string"
 									}
 									username: {
 										description: "Specify the username to present to a Fluentd server that enables user_auth."
@@ -7238,6 +8034,48 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 										description: "{property} can be any librdkafka properties"
 										type:        "object"
 									}
+									rdkafkaSecrets: {
+										additionalProperties: {
+											description: "Secret defines the key of a value."
+											properties: valueFrom: {
+												description: "ValueSource defines how to find a value's key."
+												properties: secretKeyRef: {
+													description: "Selects a key of a secret in the pod's namespace"
+													properties: {
+														key: {
+															description: "The key of the secret to select from.  Must be a valid secret key."
+															type:        "string"
+														}
+														name: {
+															default: ""
+															description: """
+																Name of the referent.
+																This field is effectively required, but due to backwards compatibility is
+																allowed to be empty. Instances of this type with an empty value here are
+																almost certainly wrong.
+																More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+																"""
+															type: "string"
+														}
+														optional: {
+															description: "Specify whether the Secret or its key must be defined"
+															type:        "boolean"
+														}
+													}
+													required:                ["key"]
+													type:                    "object"
+													"x-kubernetes-map-type": "atomic"
+												}
+												type: "object"
+											}
+											type: "object"
+										}
+										description: """
+											Librdkafka properties whose values are read from a Secret, for example sasl.username or sasl.password.
+											A property set in both rdkafka and rdkafkaSecrets takes its value from rdkafkaSecrets.
+											"""
+										type: "object"
+									}
 									timestampFormat: {
 										description: "iso8601 or double"
 										type:        "string"
@@ -7625,8 +8463,9 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 									}
 									structuredMetadataKeys: {
 										description: """
-											Optional list of record keys that will be placed as structured metadata.
-											This allows using record accessor patterns (e.g. $kubernetes['pod_name']) to reference record keys.
+											Optional list of record keys whose values are maps, written as structured_metadata_map_keys.
+											Every key/value pair of those maps is added as structured metadata (e.g. $kubernetes['labels']).
+											Requires Fluent Bit 4.0+.
 											"""
 										items: type: "string"
 										type: "array"
@@ -18084,6 +18923,14 @@ customresourcedefinition: "filters.fluentbit.fluent.io": {
 					spec: {
 						description: "FilterSpec defines the desired state of ClusterFilter"
 						properties: {
+							afterNamespaceFilters: {
+								description: """
+									AfterNamespaceFilters places a ClusterFilter after the namespaced Filters in the pipeline,
+									so it processes records after they have been through them. ClusterFilters run before the
+									namespaced Filters by default. Only applies to ClusterFilters, a namespaced Filter that sets it is rejected.
+									"""
+								type: "boolean"
+							}
 							filters: {
 								description: "A set of filter plugins in order."
 								items: {
@@ -18159,6 +19006,78 @@ customresourcedefinition: "filters.fluentbit.fluent.io": {
 													"x-kubernetes-preserve-unknown-fields": true
 												}
 											}
+											type: "object"
+										}
+										geoip2: {
+											description: "GeoIP2 defines a GeoIP2 Filter configuration."
+											properties: {
+												alias: {
+													description: "Alias for the plugin"
+													type:        "string"
+												}
+												database: {
+													description: """
+														Path to the MMDB database file (.mmdb), e.g. /fluent-bit/geoip/GeoLite2-City.mmdb.
+														The file can be mounted into the Fluent Bit pod with the volumes and volumeMounts of the FluentBit resource.
+														"""
+													minLength: 1
+													type:      "string"
+												}
+												lookupKeys: {
+													description: "Keys of the record whose value is an IP address to look up."
+													items: {
+														pattern: #"^\S+$"#
+														type:    "string"
+													}
+													minItems: 1
+													type:     "array"
+												}
+												records: {
+													description: "Keys to append to the record, with the value looked up in the database."
+													items: {
+														description: "GeoIP2Record appends Key to the record, with the value found at Value in the database for the IP address in LookupKey."
+														properties: {
+															key: {
+																description: "Key appended to the record."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															lookupKey: {
+																description: "Lookup key holding the IP address to look up. It must be one of lookupKeys, otherwise the value is null."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															value: {
+																description: """
+																	Path of the value in the database, written as %{path}, e.g. %{country.names.en} or %{location.latitude}.
+																	The path is 1 to 63 printable ASCII characters long, without spaces.
+																	Fluent Bit splits it on dots into at most 9 segments, so any further dots stay in the last segment.
+																	"""
+																pattern: #"^%\{[!-|~]{1,63}\}$"#
+																type:    "string"
+															}
+														}
+														required: [
+															"key",
+															"lookupKey",
+															"value",
+														]
+														type: "object"
+													}
+													minItems: 1
+													type:     "array"
+												}
+												retryLimit: {
+													description: "RetryLimit describes how many times fluent-bit should retry to send data to a specific output. If set to false fluent-bit will try indefinitely. If set to any integer N>0 it will try at most N+1 times. Leading zeros are not allowed (values such as 007, 0150, 01 do not work). If this property is not defined fluent-bit will use the default value: 1."
+													pattern:     "^(((f|F)alse)|(no_limits)|(no_retries)|([1-9]+[0-9]*))$"
+													type:        "string"
+												}
+											}
+											required: [
+												"database",
+												"lookupKeys",
+												"records",
+											]
 											type: "object"
 										}
 										grep: {
@@ -18451,6 +19370,23 @@ customresourcedefinition: "filters.fluentbit.fluent.io": {
 													items: type: "string"
 													type: "array"
 												}
+												flushIntervalNsec: {
+													description: "The interval for metrics emission, in nanoseconds. Works together with flushIntervalSec."
+													format:      "int32"
+													maximum:     999999999
+													minimum:     0
+													type:        "integer"
+												}
+												flushIntervalSec: {
+													description: """
+														The interval for metrics emission, in seconds. If flushIntervalSec and flushIntervalNsec are both
+														unset or 0, metrics are emitted right after each filter match. Otherwise they are emitted at
+														this interval, which lowers resource usage under high load.
+														"""
+													format:  "int32"
+													minimum: 0
+													type:    "integer"
+												}
 												kubernetesMode: {
 													description: """
 														If enabled, it will automatically put pod_id, pod_name, namespace_name, docker_id and container_name
@@ -18574,6 +19510,15 @@ customresourcedefinition: "filters.fluentbit.fluent.io": {
 													type:                    "object"
 													"x-kubernetes-map-type": "atomic"
 												}
+												scriptNamespace: {
+													description: """
+														Namespace of the ConfigMap that holds the script. Only used by a ClusterFilter,
+														where it defaults to the namespace of the ClusterFluentBitConfig. A namespaced
+														Filter always reads the ConfigMap from its own namespace and ignores this field.
+														When the operator only watches some namespaces, this must be one of them.
+														"""
+													type: "string"
+												}
 												timeAsTable: {
 													description: """
 														By default when the Lua script is invoked, the record timestamp is passed as a
@@ -18623,11 +19568,19 @@ customresourcedefinition: "filters.fluentbit.fluent.io": {
 															}
 															keyDoesNotExist: {
 																additionalProperties: type: "string"
-																description: "Is true if KEY does not exist"
-																type:        "object"
+																description: """
+																	Is true if KEY does not exist.
+																	Deprecated: Fluent Bit only reads the key, so the value of each entry is
+																	ignored. Use KeyNotExists instead.
+																	"""
+																type: "object"
 															}
 															keyExists: {
 																description: "Is true if KEY exists"
+																type:        "string"
+															}
+															keyNotExists: {
+																description: "Is true if KEY does not exist. Same as KeyDoesNotExist, but takes only the key."
 																type:        "string"
 															}
 															keyValueDoesNotEqual: {
@@ -18962,6 +19915,44 @@ customresourcedefinition: "filters.fluentbit.fluent.io": {
 											}
 											type: "object"
 										}
+										sysinfo: {
+											description: "Sysinfo defines a Sysinfo Filter configuration."
+											properties: {
+												alias: {
+													description: "Alias for the plugin"
+													type:        "string"
+												}
+												fluentBitVersionKey: {
+													description: "Key to append the Fluent Bit version under."
+													type:        "string"
+												}
+												hostnameKey: {
+													description: """
+														Key to append the hostname under. In Kubernetes this is the hostname of the Fluent Bit pod,
+														which is the pod name unless hostNetwork is enabled, in which case it is the node hostname.
+														"""
+													type: "string"
+												}
+												kernelVersionKey: {
+													description: "Key to append the kernel version under. Only supported on Linux."
+													type:        "string"
+												}
+												osNameKey: {
+													description: "Key to append the operating system name under, e.g. linux."
+													type:        "string"
+												}
+												osVersionKey: {
+													description: "Key to append the operating system version under. Only supported on Linux."
+													type:        "string"
+												}
+												retryLimit: {
+													description: "RetryLimit describes how many times fluent-bit should retry to send data to a specific output. If set to false fluent-bit will try indefinitely. If set to any integer N>0 it will try at most N+1 times. Leading zeros are not allowed (values such as 007, 0150, 01 do not work). If this property is not defined fluent-bit will use the default value: 1."
+													pattern:     "^(((f|F)alse)|(no_limits)|(no_retries)|([1-9]+[0-9]*))$"
+													type:        "string"
+												}
+											}
+											type: "object"
+										}
 										throttle: {
 											description: "Throttle defines a Throttle configuration."
 											properties: {
@@ -18995,6 +19986,169 @@ customresourcedefinition: "filters.fluentbit.fluent.io": {
 												}
 											}
 											type: "object"
+										}
+										typeConverter: {
+											description: "TypeConverter defines a Type Converter Filter configuration."
+											properties: {
+												alias: {
+													description: "Alias for the plugin"
+													type:        "string"
+												}
+												floatKeys: {
+													description: "Conversions of keys whose value is a float."
+													items: {
+														description: "TypeConversion converts the value of FromKey to Type and appends it to the record as ToKey."
+														properties: {
+															fromKey: {
+																description: "Key whose value is converted."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															toKey: {
+																description: "Key the converted value is appended under."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															type: {
+																description: "Data type the value is converted to."
+																enum: [
+																	"int",
+																	"uint",
+																	"float",
+																	"string",
+																]
+																type: "string"
+															}
+														}
+														required: [
+															"fromKey",
+															"toKey",
+															"type",
+														]
+														type: "object"
+													}
+													minItems: 1
+													type:     "array"
+												}
+												intKeys: {
+													description: "Conversions of keys whose value is an integer."
+													items: {
+														description: "TypeConversion converts the value of FromKey to Type and appends it to the record as ToKey."
+														properties: {
+															fromKey: {
+																description: "Key whose value is converted."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															toKey: {
+																description: "Key the converted value is appended under."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															type: {
+																description: "Data type the value is converted to."
+																enum: [
+																	"int",
+																	"uint",
+																	"float",
+																	"string",
+																]
+																type: "string"
+															}
+														}
+														required: [
+															"fromKey",
+															"toKey",
+															"type",
+														]
+														type: "object"
+													}
+													minItems: 1
+													type:     "array"
+												}
+												retryLimit: {
+													description: "RetryLimit describes how many times fluent-bit should retry to send data to a specific output. If set to false fluent-bit will try indefinitely. If set to any integer N>0 it will try at most N+1 times. Leading zeros are not allowed (values such as 007, 0150, 01 do not work). If this property is not defined fluent-bit will use the default value: 1."
+													pattern:     "^(((f|F)alse)|(no_limits)|(no_retries)|([1-9]+[0-9]*))$"
+													type:        "string"
+												}
+												strKeys: {
+													description: "Conversions of keys whose value is a string."
+													items: {
+														description: "TypeConversion converts the value of FromKey to Type and appends it to the record as ToKey."
+														properties: {
+															fromKey: {
+																description: "Key whose value is converted."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															toKey: {
+																description: "Key the converted value is appended under."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															type: {
+																description: "Data type the value is converted to."
+																enum: [
+																	"int",
+																	"uint",
+																	"float",
+																	"string",
+																]
+																type: "string"
+															}
+														}
+														required: [
+															"fromKey",
+															"toKey",
+															"type",
+														]
+														type: "object"
+													}
+													minItems: 1
+													type:     "array"
+												}
+												uintKeys: {
+													description: "Conversions of keys whose value is an unsigned integer."
+													items: {
+														description: "TypeConversion converts the value of FromKey to Type and appends it to the record as ToKey."
+														properties: {
+															fromKey: {
+																description: "Key whose value is converted."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															toKey: {
+																description: "Key the converted value is appended under."
+																pattern:     #"^\S+$"#
+																type:        "string"
+															}
+															type: {
+																description: "Data type the value is converted to."
+																enum: [
+																	"int",
+																	"uint",
+																	"float",
+																	"string",
+																]
+																type: "string"
+															}
+														}
+														required: [
+															"fromKey",
+															"toKey",
+															"type",
+														]
+														type: "object"
+													}
+													minItems: 1
+													type:     "array"
+												}
+											}
+											type: "object"
+											"x-kubernetes-validations": [{
+												message: "set at least one of intKeys, uintKeys, floatKeys and strKeys"
+												rule:    "has(self.intKeys) || has(self.uintKeys) || has(self.floatKeys) || has(self.strKeys)"
+											}]
 										}
 										wasm: {
 											description: "Wasm defines a Wasm configuration."
@@ -19069,12 +20223,16 @@ customresourcedefinition: "filters.fluentbit.fluent.io": {
 								type: "string"
 							}
 							ordinal: {
-								description: "An ordinal to influence filter ordering"
+								description: "An ordinal to influence filter ordering. ClusterFilters are ordered within their group, the ones that run before the namespaced Filters and the ones that run after them"
 								format:      "int32"
 								type:        "integer"
 							}
 						}
 						type: "object"
+						"x-kubernetes-validations": [{
+							message: "afterNamespaceFilters only applies to ClusterFilters"
+							rule:    "!has(self.afterNamespaceFilters) || !self.afterNamespaceFilters"
+						}]
 					}
 				}
 				type: "object"
@@ -20035,6 +21193,17 @@ customresourcedefinition: "fluentbitconfigs.fluentbit.fluent.io": {
 									emitterName: {
 										description: "Per-namespace re-emitter configuration"
 										type:        "string"
+									}
+									emitterRuleKey: {
+										description: """
+											Record accessor the per-namespace rewrite_tag rule matches the namespace name against.
+											Set it when the kubernetes metadata is not nested under the "kubernetes" key, for example
+											"$kubernetes_namespace_name". The leading "$" is optional. A FluentBitConfig's value wins over the
+											ClusterFluentBitConfig's, which wins over the default "$kubernetes['namespace_name']".
+											The key must exist before namespaced filters run, so flatten the record in a ClusterFilter.
+											"""
+										pattern: #"^\S+$"#
+										type:    "string"
 									}
 									emitterStorageType: type: "string"
 									enableChunkTrace: {
@@ -21331,7 +22500,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 							}
 							annotations: {
 								additionalProperties: type: "string"
-								description: "Annotations to add to each Fluentbit pod."
+								description: "Annotations to add to the DaemonSet and its pods."
 								type:        "object"
 							}
 							args: {
@@ -27200,6 +28369,15 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 								description: "Annotations to add to the Fluentbit service account"
 								type:        "object"
 							}
+							serviceAccountName: {
+								description: """
+									ServiceAccountName is the name of an existing ServiceAccount for the Fluent Bit pods.
+									It must be in the namespace of the FluentBit resource.
+									When set, the operator doesn't create a ServiceAccount, binds its RBAC rules to this one,
+									and serviceAccountAnnotations is ignored.
+									"""
+								type: "string"
+							}
 							terminationGracePeriodSeconds: {
 								description: "Optional duration in seconds the pod needs to terminate gracefully. Value must be non-negative integer."
 								format:      "int64"
@@ -29847,6 +31025,20 @@ customresourcedefinition: "fluentdconfigs.fluentd.fluent.io": {
 					spec: {
 						description: "FluentdConfigSpec defines the desired state of FluentdConfig"
 						properties: {
+							catchAllFilterOrder: {
+								default: "last"
+								description: """
+									CatchAllFilterOrder controls where filters with the catch-all tag "**" go
+									within a label section. "last" (default) puts them after the other filters.
+									"id" orders them by @id like any other filter, so a "**" filter can run
+									between other filters. Matches with "**" always stay last.
+									"""
+								enum: [
+									"last",
+									"id",
+								]
+								type: "string"
+							}
 							clusterFilterSelector: {
 								description: "Select cluster filter plugins"
 								properties: {
@@ -31382,7 +32574,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 							}
 							annotations: {
 								additionalProperties: type: "string"
-								description: "Annotations to add to each Fluentd pod."
+								description: "Annotations to add to the StatefulSet or DaemonSet and its pods."
 								type:        "object"
 							}
 							args: {
@@ -33323,6 +34515,76 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											type: "object"
 										}
+										prometheus: {
+											description: "prometheus plugin, serves the metrics endpoint"
+											properties: {
+												aggregatedMetricsPath: {
+													description: "The HTTP path of the endpoint that aggregates the metrics of all workers. Defaults to /aggregated_metrics."
+													type:        "string"
+												}
+												bind: {
+													description: "The bind address to listen to. Defaults to 127.0.0.1, so set it to 0.0.0.0 to scrape from outside the pod."
+													type:        "string"
+												}
+												contentEncoding: {
+													description: "The encoding of the exposed metrics."
+													enum: [
+														"identity",
+														"gzip",
+													]
+													type: "string"
+												}
+												metricsPath: {
+													description: "The HTTP path of the metrics endpoint. Defaults to /metrics."
+													type:        "string"
+												}
+												port: {
+													description: """
+														The port to listen to. Defaults to 24231. Use 2021 to serve the metrics on the "metrics" port
+														that the operator already exposes on the Fluentd pods.
+														"""
+													format: "int64"
+													type:   "integer"
+												}
+											}
+											type: "object"
+										}
+										prometheusMonitor: {
+											description: "prometheus_monitor plugin, collects buffer and retry metrics"
+											properties: {
+												interval: {
+													description: "The interval in seconds between metric updates. Defaults to 5."
+													format:      "int32"
+													type:        "integer"
+												}
+												labels: {
+													additionalProperties: type: "string"
+													description: "Additional labels added to the metrics."
+													type:        "object"
+												}
+											}
+											type: "object"
+										}
+										prometheusOutputMonitor: {
+											description: "prometheus_output_monitor plugin, collects output plugin metrics"
+											properties: {
+												gaugeAll: {
+													description: "Whether to expose the counters as gauges. Defaults to true."
+													type:        "boolean"
+												}
+												interval: {
+													description: "The interval in seconds between metric updates. Defaults to 5."
+													format:      "int32"
+													type:        "integer"
+												}
+												labels: {
+													additionalProperties: type: "string"
+													description: "Additional labels added to the metrics."
+													type:        "object"
+												}
+											}
+											type: "object"
+										}
 										sample: {
 											description: "in_sample plugin"
 											properties: {
@@ -33961,6 +35223,95 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 								additionalProperties: type: "string"
 								description: "NodeSelector"
 								type:        "object"
+							}
+							podDisruptionBudget: {
+								description: """
+									PodDisruptionBudget for the Fluentd pods, created and kept in sync by the operator.
+									Applicable when the mode is "collector", and will be ignored when the mode is "agent"
+									"""
+								properties: {
+									maxUnavailable: {
+										anyOf: [{
+											type: "integer"
+										}, {
+											type: "string"
+										}]
+										description:                  "Number or percentage of Fluentd pods that can be unavailable."
+										"x-kubernetes-int-or-string": true
+									}
+									minAvailable: {
+										anyOf: [{
+											type: "integer"
+										}, {
+											type: "string"
+										}]
+										description:                  "Number or percentage of Fluentd pods that must stay available."
+										"x-kubernetes-int-or-string": true
+									}
+								}
+								type: "object"
+								"x-kubernetes-validations": [{
+									message: "set exactly one of minAvailable and maxUnavailable"
+									rule:    "has(self.minAvailable) != has(self.maxUnavailable)"
+								}]
+							}
+							ports: {
+								description: """
+									Ports represents additional ports of the fluentd container, also exposed by the fluentd service.
+									Use it for inputs whose ports the operator doesn't know about, such as customPlugin sources.
+									Every port needs a name, because a service with several ports requires named ports. Don't
+									repeat the port and protocol of a forward or http input, which the service already exposes.
+									"""
+								items: {
+									description: "ContainerPort represents a network port in a single container."
+									properties: {
+										containerPort: {
+											description: """
+												Number of port to expose on the pod's IP address.
+												This must be a valid port number, 0 < x < 65536.
+												"""
+											format: "int32"
+											type:   "integer"
+										}
+										hostIP: {
+											description: "What host IP to bind the external port to."
+											type:        "string"
+										}
+										hostPort: {
+											description: """
+												Number of port to expose on the host.
+												If specified, this must be a valid port number, 0 < x < 65536.
+												If HostNetwork is specified, this must match ContainerPort.
+												Most containers do not need this.
+												"""
+											format: "int32"
+											type:   "integer"
+										}
+										name: {
+											description: """
+												If specified, this must be an IANA_SVC_NAME and unique within the pod. Each
+												named port in a pod must have a unique name. Name for the port that can be
+												referred to by services.
+												"""
+											type: "string"
+										}
+										protocol: {
+											default: "TCP"
+											description: """
+												Protocol for port. Must be UDP, TCP, or SCTP.
+												Defaults to "TCP".
+												"""
+											type: "string"
+										}
+									}
+									required: ["containerPort"]
+									type:     "object"
+								}
+								type: "array"
+								"x-kubernetes-validations": [{
+									message: "every port needs a name"
+									rule:    "self.all(p, has(p.name) && p.name != '')"
+								}]
 							}
 							positionDB: {
 								description: """
@@ -40860,6 +42211,76 @@ customresourcedefinition: "inputs.fluentd.fluent.io": {
 										}
 										type: "object"
 									}
+									prometheus: {
+										description: "prometheus plugin, serves the metrics endpoint"
+										properties: {
+											aggregatedMetricsPath: {
+												description: "The HTTP path of the endpoint that aggregates the metrics of all workers. Defaults to /aggregated_metrics."
+												type:        "string"
+											}
+											bind: {
+												description: "The bind address to listen to. Defaults to 127.0.0.1, so set it to 0.0.0.0 to scrape from outside the pod."
+												type:        "string"
+											}
+											contentEncoding: {
+												description: "The encoding of the exposed metrics."
+												enum: [
+													"identity",
+													"gzip",
+												]
+												type: "string"
+											}
+											metricsPath: {
+												description: "The HTTP path of the metrics endpoint. Defaults to /metrics."
+												type:        "string"
+											}
+											port: {
+												description: """
+													The port to listen to. Defaults to 24231. Use 2021 to serve the metrics on the "metrics" port
+													that the operator already exposes on the Fluentd pods.
+													"""
+												format: "int64"
+												type:   "integer"
+											}
+										}
+										type: "object"
+									}
+									prometheusMonitor: {
+										description: "prometheus_monitor plugin, collects buffer and retry metrics"
+										properties: {
+											interval: {
+												description: "The interval in seconds between metric updates. Defaults to 5."
+												format:      "int32"
+												type:        "integer"
+											}
+											labels: {
+												additionalProperties: type: "string"
+												description: "Additional labels added to the metrics."
+												type:        "object"
+											}
+										}
+										type: "object"
+									}
+									prometheusOutputMonitor: {
+										description: "prometheus_output_monitor plugin, collects output plugin metrics"
+										properties: {
+											gaugeAll: {
+												description: "Whether to expose the counters as gauges. Defaults to true."
+												type:        "boolean"
+											}
+											interval: {
+												description: "The interval in seconds between metric updates. Defaults to 5."
+												format:      "int32"
+												type:        "integer"
+											}
+											labels: {
+												additionalProperties: type: "string"
+												description: "Additional labels added to the metrics."
+												type:        "object"
+											}
+										}
+										type: "object"
+									}
 									sample: {
 										description: "in_sample plugin"
 										properties: {
@@ -41752,6 +43173,87 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 								]
 								type: "object"
 							}
+							azureLogsIngestion: {
+								description: "AzureLogsIngestion defines AzureLogsIngestion Output Configuration"
+								properties: {
+									clientID: {
+										description: "Azure Active Directory application (client) ID"
+										type:        "string"
+									}
+									clientSecret: {
+										description: "Azure Active Directory application client secret"
+										properties: valueFrom: {
+											description: "ValueSource defines how to find a value's key."
+											properties: secretKeyRef: {
+												description: "Selects a key of a secret in the pod's namespace"
+												properties: {
+													key: {
+														description: "The key of the secret to select from.  Must be a valid secret key."
+														type:        "string"
+													}
+													name: {
+														default: ""
+														description: """
+															Name of the referent.
+															This field is effectively required, but due to backwards compatibility is
+															allowed to be empty. Instances of this type with an empty value here are
+															almost certainly wrong.
+															More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+															"""
+														type: "string"
+													}
+													optional: {
+														description: "Specify whether the Secret or its key must be defined"
+														type:        "boolean"
+													}
+												}
+												required:                ["key"]
+												type:                    "object"
+												"x-kubernetes-map-type": "atomic"
+											}
+											type: "object"
+										}
+										type: "object"
+									}
+									compress: {
+										description: "Enable gzip compression of the request body."
+										type:        "boolean"
+									}
+									dceURL: {
+										description: "Data Collection Endpoint (DCE) URL"
+										type:        "string"
+									}
+									dcrID: {
+										description: "Data Collection Rule (DCR) immutable ID"
+										type:        "string"
+									}
+									tableName: {
+										description: "Name of the destination table the records are ingested into"
+										type:        "string"
+									}
+									tenantID: {
+										description: "Azure Active Directory tenant ID"
+										type:        "string"
+									}
+									timeGenerated: {
+										description: "If set, overrides the timeKey value with the `time-generated-field` HTTP header value."
+										type:        "boolean"
+									}
+									timeKey: {
+										description: "Specify the name of the key where the timestamp is stored."
+										type:        "string"
+									}
+								}
+								required: [
+									"clientID",
+									"clientSecret",
+									"dceURL",
+									"dcrID",
+									"tableName",
+									"tenantID",
+								]
+								type: "object"
+							}
 							cloudWatch: {
 								description: "CloudWatch defines CloudWatch Output Configuration"
 								properties: {
@@ -42479,6 +43981,10 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 										description: "The character to separate each pair. Applicable only if format is ltsv."
 										type:        "string"
 									}
+									mkdir: {
+										description: "Recursively create the output directory if it does not exist. The directories are created with permissions 0755."
+										type:        "boolean"
+									}
 									path: {
 										description: "Absolute directory path to store files. If not set, Fluent Bit will write the files on it's own positioned directory."
 										type:        "string"
@@ -42570,6 +44076,14 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 							forward: {
 								description: "Forward defines Forward Output configuration."
 								properties: {
+									compress: {
+										description: """
+											Set to gzip to enable gzip compression. Incompatible with timeAsInteger set to true and with tags
+											set dynamically using the Rewrite Tag filter. Requires Fluentd server v0.14.7 or later.
+											"""
+										enum: ["gzip"]
+										type: "string"
+									}
 									emptySharedKey: {
 										description: "Use this option to connect to Fluentd with a zero-length secret."
 										type:        "boolean"
@@ -42832,6 +44346,10 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 											}
 										}
 										type: "object"
+									}
+									totalLimitSize: {
+										description: "Limit the maximum number of Chunks in the filesystem for the current output logical destination."
+										type:        "string"
 									}
 									username: {
 										description: "Specify the username to present to a Fluentd server that enables user_auth."
@@ -43847,6 +45365,48 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 										description: "{property} can be any librdkafka properties"
 										type:        "object"
 									}
+									rdkafkaSecrets: {
+										additionalProperties: {
+											description: "Secret defines the key of a value."
+											properties: valueFrom: {
+												description: "ValueSource defines how to find a value's key."
+												properties: secretKeyRef: {
+													description: "Selects a key of a secret in the pod's namespace"
+													properties: {
+														key: {
+															description: "The key of the secret to select from.  Must be a valid secret key."
+															type:        "string"
+														}
+														name: {
+															default: ""
+															description: """
+																Name of the referent.
+																This field is effectively required, but due to backwards compatibility is
+																allowed to be empty. Instances of this type with an empty value here are
+																almost certainly wrong.
+																More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+																"""
+															type: "string"
+														}
+														optional: {
+															description: "Specify whether the Secret or its key must be defined"
+															type:        "boolean"
+														}
+													}
+													required:                ["key"]
+													type:                    "object"
+													"x-kubernetes-map-type": "atomic"
+												}
+												type: "object"
+											}
+											type: "object"
+										}
+										description: """
+											Librdkafka properties whose values are read from a Secret, for example sasl.username or sasl.password.
+											A property set in both rdkafka and rdkafkaSecrets takes its value from rdkafkaSecrets.
+											"""
+										type: "object"
+									}
 									timestampFormat: {
 										description: "iso8601 or double"
 										type:        "string"
@@ -44234,8 +45794,9 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 									}
 									structuredMetadataKeys: {
 										description: """
-											Optional list of record keys that will be placed as structured metadata.
-											This allows using record accessor patterns (e.g. $kubernetes['pod_name']) to reference record keys.
+											Optional list of record keys whose values are maps, written as structured_metadata_map_keys.
+											Every key/value pair of those maps is added as structured metadata (e.g. $kubernetes['labels']).
+											Requires Fluent Bit 4.0+.
 											"""
 										items: type: "string"
 										type: "array"
