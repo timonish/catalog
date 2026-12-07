@@ -95,10 +95,22 @@ import (
 			]
 			verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
 		},
+		// PodDisruptionBudgets the operator renders for the Fluent Bit
+		// and Fluentd workloads.
+		{
+			apiGroups: ["policy"]
+			resources: ["poddisruptionbudgets"]
+			verbs:     ["create", "delete", "get", "list", "patch", "watch"]
+		},
 		{
 			apiGroups: ["rbac.authorization.k8s.io"]
-			resources: ["clusterrolebindings", "clusterroles"]
+			resources: ["clusterroles"]
 			verbs:     ["create", "list", "get", "watch", "patch"]
+		},
+		{
+			apiGroups: ["rbac.authorization.k8s.io"]
+			resources: ["clusterrolebindings"]
+			verbs:     ["create", "delete", "list", "get", "watch", "patch"]
 		},
 		// The namespaced-mode finalizer (--watch-namespaces) deletes the
 		// per-workload Role and RoleBinding it created.
