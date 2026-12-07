@@ -6,7 +6,7 @@ package main
 values: {
 	image: {
 		repository: *"ghcr.io/controlplaneio-fluxcd/flux-operator" | string
-		tag:        *"v0.64.0" | string
-		digest:     *"sha256:7f60122c5f07c51972ba86635783c5bcc6d450dea5d6f8291362efb1d81463e8" | string
+		tag:        *"v0.64.1" | string
+		digest:     *"sha256:fbf840bbdfbb3224674eeb5d5d0634a552e62b86797ce60ec958d0abb630d5b8" | string
 	}
 }
