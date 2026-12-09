@@ -6,7 +6,7 @@ package main
 values: {
 	image: {
 		repository: *"registry.k8s.io/kube-state-metrics/kube-state-metrics" | string
-		tag:        *"v2.20.0" | string
-		digest:     *"sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b" | string
+		tag:        *"v2.21.0" | string
+		digest:     *"sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47" | string
 	}
 }
