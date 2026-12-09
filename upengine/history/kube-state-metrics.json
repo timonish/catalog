@@ -1,10 +1,14 @@
 {
   "name": "kube-state-metrics",
   "repo": "kubernetes/kube-state-metrics",
-  "tag": "v2.20.0",
-  "commit": "4ffeda2ef866b0fef372849825a803296483b336",
-  "moduleVersion": "2.20.0-2",
+  "tag": "v2.21.0",
+  "commit": "becffa45e3a07ae71a8eda597732ee7a907d96fd",
+  "moduleVersion": "2.21.0-0",
   "moduleReleases": [
+    {
+      "version": "2.21.0-0",
+      "releasedAt": "2026-12-09T20:28:42.156Z"
+    },
     {
       "version": "2.20.0-2",
       "releasedAt": "2026-11-25T10:33:21.165Z"
@@ -41,10 +45,10 @@
   "images": {
     "kube-state-metrics": {
       "repository": "registry.k8s.io/kube-state-metrics/kube-state-metrics",
-      "tag": "v2.20.0",
-      "digest": "sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b"
+      "tag": "v2.21.0",
+      "digest": "sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47"
     }
   },
-  "generatedDigest": "sha256:1843efdf57a5595a82d7b4fe8c6b12b4f23cc1a680922b9a809254d56ea3a32c",
-  "updatedAt": "2026-11-25T10:33:21.165Z"
+  "generatedDigest": "sha256:35f6ba5be9549f53f4730c842ab3a1a024bd679006fcda2493f943789b90cd42",
+  "updatedAt": "2026-12-09T20:28:42.156Z"
 }

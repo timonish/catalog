@@ -5,13 +5,13 @@ A [Timoni](https://timoni.sh) module for deploying [kube-state-metrics](https://
 ## Version
 
 <!-- versions:start -->
-Latest module version is `2.20.0-2`, packaging the upstream release
-[v2.20.0](https://github.com/kubernetes/kube-state-metrics/releases/tag/v2.20.0)
+Latest module version is `2.21.0-0`, packaging the upstream release
+[v2.21.0](https://github.com/kubernetes/kube-state-metrics/releases/tag/v2.21.0)
 with the following container images:
 
 | Image | Tag | Digest |
 |---|---|---|
-| `registry.k8s.io/kube-state-metrics/kube-state-metrics` | v2.20.0 | `sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b` |
+| `registry.k8s.io/kube-state-metrics/kube-state-metrics` | v2.21.0 | `sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47` |
 <!-- versions:end -->
 
 ## Prerequisites
