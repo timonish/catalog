@@ -6,8 +6,8 @@ package main
 values: {
 	image: {
 		repository: *"docker.io/envoyproxy/gateway" | string
-		tag:        *"v1.10.0" | string
-		digest:     *"sha256:c2243d43518bed91d3ed8c2db849a4b7a14ac9b96eb019f2ab104bb1ca8572b1" | string
+		tag:        *"v1.10.1" | string
+		digest:     *"sha256:2a44052a88f02ae07e693543b19f88a8b800e6487433b9ec63d3eefff05cf9fd" | string
 	}
 	proxy: image: {
 		repository: *"docker.io/envoyproxy/envoy" | string
@@ -16,7 +16,7 @@ values: {
 	}
 	rateLimit: image: {
 		repository: *"docker.io/envoyproxy/ratelimit" | string
-		tag:        *"5ae0682e" | string
-		digest:     *"sha256:b95206e32b1a5f824fb06062fbb85bbdfb7f5de54135e92afe8462f22c979681" | string
+		tag:        *"a7a61514" | string
+		digest:     *"sha256:0277b070ac7c1856d7bf430cecc413d84d7cb2023443e8560aaa12d30aba6e55" | string
 	}
 }
