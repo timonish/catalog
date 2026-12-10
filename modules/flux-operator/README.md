@@ -5,13 +5,13 @@ A [Timoni](https://timoni.sh) module for deploying the [Flux Operator](https://g
 ## Version
 
 <!-- versions:start -->
-Latest module version is `0.64.1-0`, packaging the upstream release
-[v0.64.1](https://github.com/controlplaneio-fluxcd/flux-operator/releases/tag/v0.64.1)
+Latest module version is `0.65.0-0`, packaging the upstream release
+[v0.65.0](https://github.com/controlplaneio-fluxcd/flux-operator/releases/tag/v0.65.0)
 with the following container images:
 
 | Image | Tag | Digest |
 |---|---|---|
-| `ghcr.io/controlplaneio-fluxcd/flux-operator` | v0.64.1 | `sha256:fbf840bbdfbb3224674eeb5d5d0634a552e62b86797ce60ec958d0abb630d5b8` |
+| `ghcr.io/controlplaneio-fluxcd/flux-operator` | v0.65.0 | `sha256:5621f0e4df2aa9864ca3419ab60a288d7ccc413d546e72d21eb29d037bc2c464` |
 <!-- versions:end -->
 
 To list all available versions and their digests:
