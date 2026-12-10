@@ -1,10 +1,14 @@
 {
   "name": "envoy-gateway",
   "repo": "envoyproxy/gateway",
-  "tag": "v1.10.0",
-  "commit": "02e9f89d1c1dc16b723de48fa3289dfa413a6e01",
-  "moduleVersion": "1.10.0-1",
+  "tag": "v1.10.1",
+  "commit": "e2c83b25ec870dfaec99f116ef971ddc08c8b075",
+  "moduleVersion": "1.10.1-0",
   "moduleReleases": [
+    {
+      "version": "1.10.1-0",
+      "releasedAt": "2026-12-10T22:18:47.884Z"
+    },
     {
       "version": "1.10.0-1",
       "releasedAt": "2026-11-25T10:32:58.718Z"
@@ -61,8 +65,8 @@
   "images": {
     "envoy-gateway": {
       "repository": "docker.io/envoyproxy/gateway",
-      "tag": "v1.10.0",
-      "digest": "sha256:c2243d43518bed91d3ed8c2db849a4b7a14ac9b96eb019f2ab104bb1ca8572b1"
+      "tag": "v1.10.1",
+      "digest": "sha256:2a44052a88f02ae07e693543b19f88a8b800e6487433b9ec63d3eefff05cf9fd"
     },
     "envoy": {
       "repository": "docker.io/envoyproxy/envoy",
@@ -71,11 +75,11 @@
     },
     "ratelimit": {
       "repository": "docker.io/envoyproxy/ratelimit",
-      "tag": "5ae0682e",
-      "digest": "sha256:b95206e32b1a5f824fb06062fbb85bbdfb7f5de54135e92afe8462f22c979681"
+      "tag": "a7a61514",
+      "digest": "sha256:0277b070ac7c1856d7bf430cecc413d84d7cb2023443e8560aaa12d30aba6e55"
     }
   },
-  "crdsDigest": "sha256:c3cdee42c9224968d2d3174da16cdb3260711b15355be651fe7b25031e4006b5",
-  "generatedDigest": "sha256:b40bc4921ed5461df350cabb10cdd4702f431491f0c90f77e62de294d0144cd1",
-  "updatedAt": "2026-11-25T10:32:58.718Z"
+  "crdsDigest": "sha256:c312f475e7662dc8cc2c29f2d3cf23f7711bec6432e20026b7ab62d697bd8757",
+  "generatedDigest": "sha256:15e7c140b315cc0c8553c61806defc67ea8aba42ce484027be6623e549f83d8c",
+  "updatedAt": "2026-12-10T22:18:47.884Z"
 }

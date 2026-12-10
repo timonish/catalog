@@ -28273,7 +28273,7 @@ customresourcedefinition: "envoyproxies.gateway.envoyproxy.io": {
 															format: "cidr"
 															type:   "string"
 														}
-														maxItems: 64
+														maxItems: 512
 														type:     "array"
 													}
 													name: {
