@@ -8,7 +8,7 @@ customresourcedefinition: "alertmanagerconfigs.monitoring.coreos.com": {
 	metadata: {
 		annotations: {
 			"controller-gen.kubebuilder.io/version": "v0.23.0"
-			"operator.prometheus.io/version":        "0.95.2"
+			"operator.prometheus.io/version":        "0.96.0"
 		}
 		name: "alertmanagerconfigs.monitoring.coreos.com"
 	}
@@ -1603,6 +1603,10 @@ customresourcedefinition: "alertmanagerconfigs.monitoring.coreos.com": {
 											description: """
 												msteamsConfigs defines the list of MSTeams configurations.
 												It requires Alertmanager >= 0.26.0.
+												Deprecated: Microsoft is deprecating the creation and usage
+												of Microsoft 365 connectors via Microsoft Teams.
+												Consider migrating to Flow-based MSTeamsV2.
+												https://devblogs.microsoft.com/microsoft365dev/retirement-of-office-365-connectors-within-microsoft-teams/
 												"""
 											items: {
 												description: """
@@ -7437,6 +7441,16 @@ customresourcedefinition: "alertmanagerconfigs.monitoring.coreos.com": {
 															"""
 														type: "boolean"
 													}
+													messageText: {
+														description: """
+															messageText is a top-level message text, shown above the attachment
+															and used in desktop and push notifications.
+															If unset, notifications show only a generic placeholder.
+															It requires Alertmanager >= v0.35.0.
+															"""
+														minLength: 1
+														type:      "string"
+													}
 													sendResolved: {
 														description: "sendResolved defines whether or not to notify about resolved alerts."
 														type:        "boolean"
@@ -8638,6 +8652,15 @@ customresourcedefinition: "alertmanagerconfigs.monitoring.coreos.com": {
 														type:                     "array"
 														"x-kubernetes-list-type": "atomic"
 													}
+													postUpdatesToThread: {
+														description: """
+															postUpdatesToThread posts subsequent notifications of an alert group as
+															replies in the thread of the initial message instead of new channel messages.
+															Please note that Webhook URLs do not support threads.
+															It requires Alertmanager >= v0.35.0.
+															"""
+														type: "boolean"
+													}
 													pretext: {
 														description: "pretext defines optional text that appears above the message attachment block."
 														minLength:   1
@@ -9653,6 +9676,17 @@ customresourcedefinition: "alertmanagerconfigs.monitoring.coreos.com": {
 																type:                    "object"
 																"x-kubernetes-map-type": "atomic"
 															}
+															serviceName: {
+																description: """
+																	serviceName defines the name of the AWS service to sign requests for.
+																	If not specified, the default value is `aps` for Amazon Managed Service
+																	for Prometheus (AMP) or `s3` for S3-compatible remote write.
+																	It requires Prometheus >= v3.5.0 or Thanos >= v0.40.0.
+																	It is currently not supported by Alertmanager.
+																	"""
+																minLength: 1
+																type:      "string"
+															}
 															useFIPSSTSEndpoint: {
 																description: """
 																	useFIPSSTSEndpoint defines the FIPS mode for the AWS STS endpoint.
@@ -10611,7 +10645,7 @@ customresourcedefinition: "alertmanagerconfigs.monitoring.coreos.com": {
 														description: """
 															messageThreadID defines the Telegram Group Topic ID for threaded messages.
 															This allows sending messages to specific topics within Telegram groups.
-															It requires Alertmanager >= 0.26.0.
+															It requires Alertmanager >= 0.28.0.
 															"""
 														format: "int64"
 														type:   "integer"
@@ -14602,7 +14636,7 @@ customresourcedefinition: "alertmanagers.monitoring.coreos.com": {
 	metadata: {
 		annotations: {
 			"controller-gen.kubebuilder.io/version": "v0.23.0"
-			"operator.prometheus.io/version":        "0.95.2"
+			"operator.prometheus.io/version":        "0.96.0"
 		}
 		name: "alertmanagers.monitoring.coreos.com"
 	}
@@ -17562,6 +17596,54 @@ customresourcedefinition: "alertmanagers.monitoring.coreos.com": {
 									}
 								}
 								type: "object"
+							}
+							autoGomemlimit: {
+								description: """
+									autoGomemlimit defines the automatic GOMEMLIMIT command line flags when
+									starting Alertmanager.
+
+									It requires Alertmanager >= v0.35.0.
+									"""
+								properties: {
+									enabled: {
+										description: """
+											enabled sets GOMEMLIMIT to match the
+											Linux container or system memory limit. This corresponds to the
+											Alertmanager's `--auto-gomemlimit` flag.
+											"""
+										type: "boolean"
+									}
+									ratio: {
+										anyOf: [{
+											type: "integer"
+										}, {
+											type: "string"
+										}]
+										description: """
+											ratio defines the ratio of reserved GOMEMLIMIT memory to the detected
+											maximum container or system memory. The value must be greater than 0 and
+											less than or equal to 1. This corresponds to the Alertmanager's
+											`--auto-gomemlimit.ratio` flag.
+											"""
+										pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
+										"x-kubernetes-int-or-string": true
+									}
+									refreshInterval: {
+										description: """
+											refreshInterval defines the interval at which to re-detect the container
+											or system memory limit and update GOMEMLIMIT accordingly. It is useful
+											when the limit can change at runtime, e.g. with a Vertical Pod Autoscaler.
+											This corresponds to the Alertmanager's `--auto-gomemlimit.refresh-interval` flag.
+											"""
+										pattern: "^(0|(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
+										type:    "string"
+									}
+								}
+								type: "object"
+								"x-kubernetes-validations": [{
+									message: "ratio must be greater than 0 and less than or equal to 1"
+									rule:    "!has(self.ratio) || (quantity(string(self.ratio)).compareTo(quantity('0')) > 0 && quantity(string(self.ratio)).compareTo(quantity('1')) <= 0)"
+								}]
 							}
 							automountServiceAccountToken: {
 								description: """
@@ -26637,6 +26719,20 @@ customresourcedefinition: "alertmanagers.monitoring.coreos.com": {
 							web: {
 								description: "web defines the web command line flags when starting Alertmanager."
 								properties: {
+									corsOrigin: {
+										description: """
+											corsOrigin is a fully anchored regular expression matching the origins
+											allowed to call the API from a browser. This corresponds to the
+											Alertmanager's `--web.cors.origin` flag.
+											It requires Alertmanager >= v0.34.2.
+											"""
+										minLength: 1
+										type:      "string"
+										"x-kubernetes-validations": [{
+											message: "corsOrigin must be a valid regular expression"
+											rule:    "''.matches('^(?:'+self+')$') || !''.matches('^(?:'+self+')$')"
+										}]
+									}
 									getConcurrency: {
 										description: """
 											getConcurrency defines the maximum number of GET requests processed concurrently. This corresponds to the
@@ -27120,7 +27216,7 @@ customresourcedefinition: "podmonitors.monitoring.coreos.com": {
 	metadata: {
 		annotations: {
 			"controller-gen.kubebuilder.io/version": "v0.23.0"
-			"operator.prometheus.io/version":        "0.95.2"
+			"operator.prometheus.io/version":        "0.96.0"
 		}
 		name: "podmonitors.monitoring.coreos.com"
 	}
@@ -28801,7 +28897,7 @@ customresourcedefinition: "probes.monitoring.coreos.com": {
 	metadata: {
 		annotations: {
 			"controller-gen.kubebuilder.io/version": "v0.23.0"
-			"operator.prometheus.io/version":        "0.95.2"
+			"operator.prometheus.io/version":        "0.96.0"
 		}
 		name: "probes.monitoring.coreos.com"
 	}
@@ -30496,7 +30592,7 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 	metadata: {
 		annotations: {
 			"controller-gen.kubebuilder.io/version": "v0.23.0"
-			"operator.prometheus.io/version":        "0.95.2"
+			"operator.prometheus.io/version":        "0.96.0"
 		}
 		name: "prometheusagents.monitoring.coreos.com"
 	}
@@ -37267,7 +37363,7 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.26.0 or Thanos >= v0.24.0.
 
-												Cannot be set at the same time as `sigv4`, `basicAuth`, `oauth2`, or `azureAd`.
+												Cannot be set at the same time as `sigv4`, `basicAuth`, `oauth2`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												credentials: {
@@ -37320,7 +37416,7 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.45.0 or Thanos >= v0.31.0.
 
-												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, or `sigv4`.
+												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `sigv4`, or `googleIAM`.
 												"""
 											properties: {
 												cloud: {
@@ -37457,7 +37553,7 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 											description: """
 												basicAuth configuration for the URL.
 
-												Cannot be set at the same time as `sigv4`, `authorization`, `oauth2`, or `azureAd`.
+												Cannot be set at the same time as `sigv4`, `authorization`, `oauth2`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												password: {
@@ -37551,6 +37647,51 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 												"""
 											type: "boolean"
 										}
+										googleIAM: {
+											description: """
+												googleIAM defines Google Cloud IAM authentication for the URL.
+
+												It requires Prometheus >= v2.55.0 or Thanos >= v0.37.0.
+
+												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `sigv4`, or `azureAd`.
+												"""
+											properties: credentials: {
+												description: """
+													credentials defines a key of a Secret in the namespace that contains the
+													Google Cloud service account credentials JSON with monitoring write
+													permissions.
+
+													If omitted, Prometheus uses Application Default Credentials (for example,
+													Workload Identity Federation or the GOOGLE_APPLICATION_CREDENTIALS
+													environment variable).
+													"""
+												properties: {
+													key: {
+														description: "The key of the secret to select from.  Must be a valid secret key."
+														type:        "string"
+													}
+													name: {
+														default: ""
+														description: """
+															Name of the referent.
+															This field is effectively required, but due to backwards compatibility is
+															allowed to be empty. Instances of this type with an empty value here are
+															almost certainly wrong.
+															More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+															"""
+														type: "string"
+													}
+													optional: {
+														description: "Specify whether the Secret or its key must be defined"
+														type:        "boolean"
+													}
+												}
+												required:                ["key"]
+												type:                    "object"
+												"x-kubernetes-map-type": "atomic"
+											}
+											type: "object"
+										}
 										headers: {
 											additionalProperties: type: "string"
 											description: """
@@ -37616,6 +37757,30 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 											}
 											type: "object"
 										}
+										mode: {
+											description: """
+												mode defines the optional Remote Write 2.0 mode to use when writing to the endpoint.
+
+												`None` corresponds to `none` (default baseline Remote Write 2.0 behavior).
+												`Stateless` corresponds to `stateless` and requires enabling `metadata-wal-records`
+												or `type-and-unit-labels` via `spec.enableFeatures`.
+												`StatelessST` corresponds to `stateless-st` and additionally requires enabling
+												`st-storage` via `spec.enableFeatures`.
+
+												Setting `Stateless` or `StatelessST` requires `messageVersion` to be `V2.0`
+												and cannot be combined with `sendNativeHistograms: false`.
+
+												See https://prometheus.io/docs/specs/prw/remote_write_spec_2_0/#modes for details.
+
+												It requires Prometheus >= v3.17.0. Currently not supported by Thanos.
+												"""
+											enum: [
+												"None",
+												"Stateless",
+												"StatelessST",
+											]
+											type: "string"
+										}
 										name: {
 											description: """
 												name of the remote write queue, it must be unique if specified. The
@@ -37641,7 +37806,7 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.27.0 or Thanos >= v0.24.0.
 
-												Cannot be set at the same time as `sigv4`, `authorization`, `basicAuth`, or `azureAd`.
+												Cannot be set at the same time as `sigv4`, `authorization`, `basicAuth`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												clientId: {
@@ -38093,12 +38258,17 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 														capacity defines the number of samples to buffer per shard before we start
 														dropping them.
 														"""
-													type: "integer"
+													minimum: 0
+													type:    "integer"
 												}
 												maxBackoff: {
-													description: "maxBackoff defines the maximum retry delay."
-													pattern:     "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
-													type:        "string"
+													description: """
+														maxBackoff defines the maximum retry delay.
+
+														If unset, the operator assumes 5s.
+														"""
+													pattern: "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
+													type:    "string"
 												}
 												maxRetries: {
 													description: "maxRetries defines the maximum number of times to retry a batch on recoverable errors."
@@ -38106,20 +38276,35 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 												}
 												maxSamplesPerSend: {
 													description: "maxSamplesPerSend defines the maximum number of samples per send."
+													minimum:     0
 													type:        "integer"
 												}
 												maxShards: {
-													description: "maxShards defines the maximum number of shards, i.e. amount of concurrency."
-													type:        "integer"
+													description: """
+														maxShards defines the maximum number of shards, i.e. amount of concurrency.
+
+														If unset or zero, the operator assumes 50.
+														"""
+													minimum: 0
+													type:    "integer"
 												}
 												minBackoff: {
-													description: "minBackoff defines the initial retry delay. Gets doubled for every retry."
-													pattern:     "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
-													type:        "string"
+													description: """
+														minBackoff defines the initial retry delay. Gets doubled for every retry.
+
+														If unset, the operator assumes 30ms.
+														"""
+													pattern: "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
+													type:    "string"
 												}
 												minShards: {
-													description: "minShards defines the minimum number of shards, i.e. amount of concurrency."
-													type:        "integer"
+													description: """
+														minShards defines the minimum number of shards, i.e. amount of concurrency.
+
+														If unset or zero, the operator assumes 1.
+														"""
+													minimum: 0
+													type:    "integer"
 												}
 												retryOnRateLimit: {
 													description: """
@@ -38138,8 +38323,33 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 													pattern: "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
 													type:    "string"
 												}
+												shardByLabels: {
+													description: """
+														shardByLabels defines an optional list of label names used to assign
+														series to shards instead of hashing by internal series reference ID.
+														Series sharing the same values for these labels are grouped together,
+														improving batch locality and Remote Write 2.0 symbol-table deduplication.
+
+														It requires Prometheus >= v3.17.0. Currently not supported by Thanos.
+														"""
+													items: {
+														description: """
+															LabelName is a valid Prometheus label name.
+															For Prometheus 3.x, a label name is valid if it contains UTF-8 characters.
+															For Prometheus 2.x, a label name is only valid if it contains ASCII characters, letters, numbers, as well as underscores.
+															"""
+														minLength: 1
+														type:      "string"
+													}
+													type:                     "array"
+													"x-kubernetes-list-type": "set"
+												}
 											}
 											type: "object"
+											"x-kubernetes-validations": [{
+												message: "minShards must be less than or equal to maxShards (50 if unset or zero)"
+												rule:    "has(self.minShards) ? self.minShards <= (has(self.maxShards) && self.maxShards != 0 ? self.maxShards : 50) : true"
+											}]
 										}
 										remoteTimeout: {
 											description: "remoteTimeout defines the timeout for requests to the remote write endpoint."
@@ -38190,7 +38400,7 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.26.0 or Thanos >= v0.24.0.
 
-												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, or `azureAd`.
+												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												accessKey: {
@@ -38272,6 +38482,17 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 													required:                ["key"]
 													type:                    "object"
 													"x-kubernetes-map-type": "atomic"
+												}
+												serviceName: {
+													description: """
+														serviceName defines the name of the AWS service to sign requests for.
+														If not specified, the default value is `aps` for Amazon Managed Service
+														for Prometheus (AMP) or `s3` for S3-compatible remote write.
+														It requires Prometheus >= v3.5.0 or Thanos >= v0.40.0.
+														It is currently not supported by Alertmanager.
+														"""
+													minLength: 1
+													type:      "string"
 												}
 												useFIPSSTSEndpoint: {
 													description: """
@@ -38611,6 +38832,13 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 									}
 									required: ["url"]
 									type:     "object"
+									"x-kubernetes-validations": [{
+										message: "mode 'Stateless' or 'StatelessST' requires messageVersion to be 'V2.0'"
+										rule:    "!has(self.mode) || self.mode == 'None' || (has(self.messageVersion) && self.messageVersion == 'V2.0')"
+									}, {
+										message: "sendNativeHistograms cannot be false when mode is 'Stateless' or 'StatelessST'"
+										rule:    "!has(self.mode) || self.mode == 'None' || !has(self.sendNativeHistograms) || self.sendNativeHistograms"
+									}]
 								}
 								type: "array"
 							}
@@ -44653,6 +44881,12 @@ customresourcedefinition: "prometheusagents.monitoring.coreos.com": {
 						}, {
 							message: "shards must be greater than or equal to the number of topology values when sharding strategy mode is Topology"
 							rule:    "!has(self.shardingStrategy) || !has(self.shardingStrategy.mode) || self.shardingStrategy.mode != 'Topology' || !has(self.shardingStrategy.topology) || !has(self.shardingStrategy.topology.values) || self.shardingStrategy.topology.values.size() == 0 || (has(self.shards) ? self.shards : 1) >= self.shardingStrategy.topology.values.size()"
+						}, {
+							message: "remoteWrite mode 'Stateless' or 'StatelessST' requires enabling 'metadata-wal-records' or 'type-and-unit-labels' in enableFeatures"
+							rule:    "!has(self.remoteWrite) || !self.remoteWrite.exists(rw, has(rw.mode) && (rw.mode == 'Stateless' || rw.mode == 'StatelessST')) || (has(self.enableFeatures) && ('metadata-wal-records' in self.enableFeatures || 'type-and-unit-labels' in self.enableFeatures))"
+						}, {
+							message: "remoteWrite mode 'StatelessST' requires enabling 'st-storage' in enableFeatures"
+							rule:    "!has(self.remoteWrite) || !self.remoteWrite.exists(rw, has(rw.mode) && rw.mode == 'StatelessST') || (has(self.enableFeatures) && 'st-storage' in self.enableFeatures)"
 						}]
 					}
 					status: {
@@ -44835,7 +45069,7 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 	metadata: {
 		annotations: {
 			"controller-gen.kubebuilder.io/version": "v0.23.0"
-			"operator.prometheus.io/version":        "0.95.2"
+			"operator.prometheus.io/version":        "0.96.0"
 		}
 		name: "prometheuses.monitoring.coreos.com"
 	}
@@ -46713,6 +46947,17 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 														required:                ["key"]
 														type:                    "object"
 														"x-kubernetes-map-type": "atomic"
+													}
+													serviceName: {
+														description: """
+															serviceName defines the name of the AWS service to sign requests for.
+															If not specified, the default value is `aps` for Amazon Managed Service
+															for Prometheus (AMP) or `s3` for S3-compatible remote write.
+															It requires Prometheus >= v3.5.0 or Thanos >= v0.40.0.
+															It is currently not supported by Alertmanager.
+															"""
+														minLength: 1
+														type:      "string"
 													}
 													useFIPSSTSEndpoint: {
 														description: """
@@ -53506,7 +53751,7 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.26.0 or Thanos >= v0.24.0.
 
-												Cannot be set at the same time as `sigv4`, `basicAuth`, `oauth2`, or `azureAd`.
+												Cannot be set at the same time as `sigv4`, `basicAuth`, `oauth2`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												credentials: {
@@ -53559,7 +53804,7 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.45.0 or Thanos >= v0.31.0.
 
-												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, or `sigv4`.
+												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `sigv4`, or `googleIAM`.
 												"""
 											properties: {
 												cloud: {
@@ -53696,7 +53941,7 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 											description: """
 												basicAuth configuration for the URL.
 
-												Cannot be set at the same time as `sigv4`, `authorization`, `oauth2`, or `azureAd`.
+												Cannot be set at the same time as `sigv4`, `authorization`, `oauth2`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												password: {
@@ -53790,6 +54035,51 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 												"""
 											type: "boolean"
 										}
+										googleIAM: {
+											description: """
+												googleIAM defines Google Cloud IAM authentication for the URL.
+
+												It requires Prometheus >= v2.55.0 or Thanos >= v0.37.0.
+
+												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `sigv4`, or `azureAd`.
+												"""
+											properties: credentials: {
+												description: """
+													credentials defines a key of a Secret in the namespace that contains the
+													Google Cloud service account credentials JSON with monitoring write
+													permissions.
+
+													If omitted, Prometheus uses Application Default Credentials (for example,
+													Workload Identity Federation or the GOOGLE_APPLICATION_CREDENTIALS
+													environment variable).
+													"""
+												properties: {
+													key: {
+														description: "The key of the secret to select from.  Must be a valid secret key."
+														type:        "string"
+													}
+													name: {
+														default: ""
+														description: """
+															Name of the referent.
+															This field is effectively required, but due to backwards compatibility is
+															allowed to be empty. Instances of this type with an empty value here are
+															almost certainly wrong.
+															More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+															"""
+														type: "string"
+													}
+													optional: {
+														description: "Specify whether the Secret or its key must be defined"
+														type:        "boolean"
+													}
+												}
+												required:                ["key"]
+												type:                    "object"
+												"x-kubernetes-map-type": "atomic"
+											}
+											type: "object"
+										}
 										headers: {
 											additionalProperties: type: "string"
 											description: """
@@ -53855,6 +54145,30 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 											}
 											type: "object"
 										}
+										mode: {
+											description: """
+												mode defines the optional Remote Write 2.0 mode to use when writing to the endpoint.
+
+												`None` corresponds to `none` (default baseline Remote Write 2.0 behavior).
+												`Stateless` corresponds to `stateless` and requires enabling `metadata-wal-records`
+												or `type-and-unit-labels` via `spec.enableFeatures`.
+												`StatelessST` corresponds to `stateless-st` and additionally requires enabling
+												`st-storage` via `spec.enableFeatures`.
+
+												Setting `Stateless` or `StatelessST` requires `messageVersion` to be `V2.0`
+												and cannot be combined with `sendNativeHistograms: false`.
+
+												See https://prometheus.io/docs/specs/prw/remote_write_spec_2_0/#modes for details.
+
+												It requires Prometheus >= v3.17.0. Currently not supported by Thanos.
+												"""
+											enum: [
+												"None",
+												"Stateless",
+												"StatelessST",
+											]
+											type: "string"
+										}
 										name: {
 											description: """
 												name of the remote write queue, it must be unique if specified. The
@@ -53880,7 +54194,7 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.27.0 or Thanos >= v0.24.0.
 
-												Cannot be set at the same time as `sigv4`, `authorization`, `basicAuth`, or `azureAd`.
+												Cannot be set at the same time as `sigv4`, `authorization`, `basicAuth`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												clientId: {
@@ -54332,12 +54646,17 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 														capacity defines the number of samples to buffer per shard before we start
 														dropping them.
 														"""
-													type: "integer"
+													minimum: 0
+													type:    "integer"
 												}
 												maxBackoff: {
-													description: "maxBackoff defines the maximum retry delay."
-													pattern:     "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
-													type:        "string"
+													description: """
+														maxBackoff defines the maximum retry delay.
+
+														If unset, the operator assumes 5s.
+														"""
+													pattern: "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
+													type:    "string"
 												}
 												maxRetries: {
 													description: "maxRetries defines the maximum number of times to retry a batch on recoverable errors."
@@ -54345,20 +54664,35 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 												}
 												maxSamplesPerSend: {
 													description: "maxSamplesPerSend defines the maximum number of samples per send."
+													minimum:     0
 													type:        "integer"
 												}
 												maxShards: {
-													description: "maxShards defines the maximum number of shards, i.e. amount of concurrency."
-													type:        "integer"
+													description: """
+														maxShards defines the maximum number of shards, i.e. amount of concurrency.
+
+														If unset or zero, the operator assumes 50.
+														"""
+													minimum: 0
+													type:    "integer"
 												}
 												minBackoff: {
-													description: "minBackoff defines the initial retry delay. Gets doubled for every retry."
-													pattern:     "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
-													type:        "string"
+													description: """
+														minBackoff defines the initial retry delay. Gets doubled for every retry.
+
+														If unset, the operator assumes 30ms.
+														"""
+													pattern: "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
+													type:    "string"
 												}
 												minShards: {
-													description: "minShards defines the minimum number of shards, i.e. amount of concurrency."
-													type:        "integer"
+													description: """
+														minShards defines the minimum number of shards, i.e. amount of concurrency.
+
+														If unset or zero, the operator assumes 1.
+														"""
+													minimum: 0
+													type:    "integer"
 												}
 												retryOnRateLimit: {
 													description: """
@@ -54377,8 +54711,33 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 													pattern: "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
 													type:    "string"
 												}
+												shardByLabels: {
+													description: """
+														shardByLabels defines an optional list of label names used to assign
+														series to shards instead of hashing by internal series reference ID.
+														Series sharing the same values for these labels are grouped together,
+														improving batch locality and Remote Write 2.0 symbol-table deduplication.
+
+														It requires Prometheus >= v3.17.0. Currently not supported by Thanos.
+														"""
+													items: {
+														description: """
+															LabelName is a valid Prometheus label name.
+															For Prometheus 3.x, a label name is valid if it contains UTF-8 characters.
+															For Prometheus 2.x, a label name is only valid if it contains ASCII characters, letters, numbers, as well as underscores.
+															"""
+														minLength: 1
+														type:      "string"
+													}
+													type:                     "array"
+													"x-kubernetes-list-type": "set"
+												}
 											}
 											type: "object"
+											"x-kubernetes-validations": [{
+												message: "minShards must be less than or equal to maxShards (50 if unset or zero)"
+												rule:    "has(self.minShards) ? self.minShards <= (has(self.maxShards) && self.maxShards != 0 ? self.maxShards : 50) : true"
+											}]
 										}
 										remoteTimeout: {
 											description: "remoteTimeout defines the timeout for requests to the remote write endpoint."
@@ -54429,7 +54788,7 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.26.0 or Thanos >= v0.24.0.
 
-												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, or `azureAd`.
+												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												accessKey: {
@@ -54511,6 +54870,17 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 													required:                ["key"]
 													type:                    "object"
 													"x-kubernetes-map-type": "atomic"
+												}
+												serviceName: {
+													description: """
+														serviceName defines the name of the AWS service to sign requests for.
+														If not specified, the default value is `aps` for Amazon Managed Service
+														for Prometheus (AMP) or `s3` for S3-compatible remote write.
+														It requires Prometheus >= v3.5.0 or Thanos >= v0.40.0.
+														It is currently not supported by Alertmanager.
+														"""
+													minLength: 1
+													type:      "string"
 												}
 												useFIPSSTSEndpoint: {
 													description: """
@@ -54850,6 +55220,13 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 									}
 									required: ["url"]
 									type:     "object"
+									"x-kubernetes-validations": [{
+										message: "mode 'Stateless' or 'StatelessST' requires messageVersion to be 'V2.0'"
+										rule:    "!has(self.mode) || self.mode == 'None' || (has(self.messageVersion) && self.messageVersion == 'V2.0')"
+									}, {
+										message: "sendNativeHistograms cannot be false when mode is 'Stateless' or 'StatelessST'"
+										rule:    "!has(self.mode) || self.mode == 'None' || !has(self.sendNativeHistograms) || self.sendNativeHistograms"
+									}]
 								}
 								type: "array"
 							}
@@ -55012,6 +55389,22 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 									for use with `kubectl proxy`.
 									"""
 								type: "string"
+							}
+							ruleConfigMapsMinimumCount: {
+								description: """
+									ruleConfigMapsMinimumCount defines the minimum number of rule ConfigMap volumes
+									mounted in each Prometheus Pod. Unused volumes reference ConfigMaps that do
+									not exist and are mounted with optional: true.
+									Reserving volumes avoids a Pod rollout when the number of generated rule
+									ConfigMaps changes within this minimum. ConfigMaps that are no longer needed
+									are still deleted.
+									All generated rule ConfigMaps are mounted even if their count exceeds this
+									value. Changing the number of mounted volumes triggers a Pod rollout.
+									Defaults to 3. Set to 0 to mount only the generated rule ConfigMaps.
+									"""
+								format:  "int32"
+								minimum: 0
+								type:    "integer"
 							}
 							ruleNamespaceSelector: {
 								description: """
@@ -61769,6 +62162,12 @@ customresourcedefinition: "prometheuses.monitoring.coreos.com": {
 						"x-kubernetes-validations": [{
 							message: "shards must be greater than or equal to the number of topology values when sharding strategy mode is Topology"
 							rule:    "!has(self.shardingStrategy) || !has(self.shardingStrategy.mode) || self.shardingStrategy.mode != 'Topology' || !has(self.shardingStrategy.topology) || !has(self.shardingStrategy.topology.values) || self.shardingStrategy.topology.values.size() == 0 || (has(self.shards) ? self.shards : 1) >= self.shardingStrategy.topology.values.size()"
+						}, {
+							message: "remoteWrite mode 'Stateless' or 'StatelessST' requires enabling 'metadata-wal-records' or 'type-and-unit-labels' in enableFeatures"
+							rule:    "!has(self.remoteWrite) || !self.remoteWrite.exists(rw, has(rw.mode) && (rw.mode == 'Stateless' || rw.mode == 'StatelessST')) || (has(self.enableFeatures) && ('metadata-wal-records' in self.enableFeatures || 'type-and-unit-labels' in self.enableFeatures))"
+						}, {
+							message: "remoteWrite mode 'StatelessST' requires enabling 'st-storage' in enableFeatures"
+							rule:    "!has(self.remoteWrite) || !self.remoteWrite.exists(rw, has(rw.mode) && rw.mode == 'StatelessST') || (has(self.enableFeatures) && 'st-storage' in self.enableFeatures)"
 						}]
 					}
 					status: {
@@ -61951,7 +62350,7 @@ customresourcedefinition: "prometheusrules.monitoring.coreos.com": {
 	metadata: {
 		annotations: {
 			"controller-gen.kubebuilder.io/version": "v0.23.0"
-			"operator.prometheus.io/version":        "0.95.2"
+			"operator.prometheus.io/version":        "0.96.0"
 		}
 		name: "prometheusrules.monitoring.coreos.com"
 	}
@@ -62250,7 +62649,7 @@ customresourcedefinition: "scrapeconfigs.monitoring.coreos.com": {
 	metadata: {
 		annotations: {
 			"controller-gen.kubebuilder.io/version": "v0.23.0"
-			"operator.prometheus.io/version":        "0.95.2"
+			"operator.prometheus.io/version":        "0.96.0"
 		}
 		name: "scrapeconfigs.monitoring.coreos.com"
 	}
@@ -77480,7 +77879,7 @@ customresourcedefinition: "servicemonitors.monitoring.coreos.com": {
 	metadata: {
 		annotations: {
 			"controller-gen.kubebuilder.io/version": "v0.23.0"
-			"operator.prometheus.io/version":        "0.95.2"
+			"operator.prometheus.io/version":        "0.96.0"
 		}
 		name: "servicemonitors.monitoring.coreos.com"
 	}
@@ -79198,7 +79597,7 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 	metadata: {
 		annotations: {
 			"controller-gen.kubebuilder.io/version": "v0.23.0"
-			"operator.prometheus.io/version":        "0.95.2"
+			"operator.prometheus.io/version":        "0.96.0"
 		}
 		name: "thanosrulers.monitoring.coreos.com"
 	}
@@ -85166,7 +85565,7 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.26.0 or Thanos >= v0.24.0.
 
-												Cannot be set at the same time as `sigv4`, `basicAuth`, `oauth2`, or `azureAd`.
+												Cannot be set at the same time as `sigv4`, `basicAuth`, `oauth2`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												credentials: {
@@ -85219,7 +85618,7 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.45.0 or Thanos >= v0.31.0.
 
-												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, or `sigv4`.
+												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `sigv4`, or `googleIAM`.
 												"""
 											properties: {
 												cloud: {
@@ -85356,7 +85755,7 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 											description: """
 												basicAuth configuration for the URL.
 
-												Cannot be set at the same time as `sigv4`, `authorization`, `oauth2`, or `azureAd`.
+												Cannot be set at the same time as `sigv4`, `authorization`, `oauth2`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												password: {
@@ -85450,6 +85849,51 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 												"""
 											type: "boolean"
 										}
+										googleIAM: {
+											description: """
+												googleIAM defines Google Cloud IAM authentication for the URL.
+
+												It requires Prometheus >= v2.55.0 or Thanos >= v0.37.0.
+
+												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `sigv4`, or `azureAd`.
+												"""
+											properties: credentials: {
+												description: """
+													credentials defines a key of a Secret in the namespace that contains the
+													Google Cloud service account credentials JSON with monitoring write
+													permissions.
+
+													If omitted, Prometheus uses Application Default Credentials (for example,
+													Workload Identity Federation or the GOOGLE_APPLICATION_CREDENTIALS
+													environment variable).
+													"""
+												properties: {
+													key: {
+														description: "The key of the secret to select from.  Must be a valid secret key."
+														type:        "string"
+													}
+													name: {
+														default: ""
+														description: """
+															Name of the referent.
+															This field is effectively required, but due to backwards compatibility is
+															allowed to be empty. Instances of this type with an empty value here are
+															almost certainly wrong.
+															More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+															"""
+														type: "string"
+													}
+													optional: {
+														description: "Specify whether the Secret or its key must be defined"
+														type:        "boolean"
+													}
+												}
+												required:                ["key"]
+												type:                    "object"
+												"x-kubernetes-map-type": "atomic"
+											}
+											type: "object"
+										}
 										headers: {
 											additionalProperties: type: "string"
 											description: """
@@ -85515,6 +85959,30 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 											}
 											type: "object"
 										}
+										mode: {
+											description: """
+												mode defines the optional Remote Write 2.0 mode to use when writing to the endpoint.
+
+												`None` corresponds to `none` (default baseline Remote Write 2.0 behavior).
+												`Stateless` corresponds to `stateless` and requires enabling `metadata-wal-records`
+												or `type-and-unit-labels` via `spec.enableFeatures`.
+												`StatelessST` corresponds to `stateless-st` and additionally requires enabling
+												`st-storage` via `spec.enableFeatures`.
+
+												Setting `Stateless` or `StatelessST` requires `messageVersion` to be `V2.0`
+												and cannot be combined with `sendNativeHistograms: false`.
+
+												See https://prometheus.io/docs/specs/prw/remote_write_spec_2_0/#modes for details.
+
+												It requires Prometheus >= v3.17.0. Currently not supported by Thanos.
+												"""
+											enum: [
+												"None",
+												"Stateless",
+												"StatelessST",
+											]
+											type: "string"
+										}
 										name: {
 											description: """
 												name of the remote write queue, it must be unique if specified. The
@@ -85540,7 +86008,7 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.27.0 or Thanos >= v0.24.0.
 
-												Cannot be set at the same time as `sigv4`, `authorization`, `basicAuth`, or `azureAd`.
+												Cannot be set at the same time as `sigv4`, `authorization`, `basicAuth`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												clientId: {
@@ -85992,12 +86460,17 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 														capacity defines the number of samples to buffer per shard before we start
 														dropping them.
 														"""
-													type: "integer"
+													minimum: 0
+													type:    "integer"
 												}
 												maxBackoff: {
-													description: "maxBackoff defines the maximum retry delay."
-													pattern:     "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
-													type:        "string"
+													description: """
+														maxBackoff defines the maximum retry delay.
+
+														If unset, the operator assumes 5s.
+														"""
+													pattern: "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
+													type:    "string"
 												}
 												maxRetries: {
 													description: "maxRetries defines the maximum number of times to retry a batch on recoverable errors."
@@ -86005,20 +86478,35 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 												}
 												maxSamplesPerSend: {
 													description: "maxSamplesPerSend defines the maximum number of samples per send."
+													minimum:     0
 													type:        "integer"
 												}
 												maxShards: {
-													description: "maxShards defines the maximum number of shards, i.e. amount of concurrency."
-													type:        "integer"
+													description: """
+														maxShards defines the maximum number of shards, i.e. amount of concurrency.
+
+														If unset or zero, the operator assumes 50.
+														"""
+													minimum: 0
+													type:    "integer"
 												}
 												minBackoff: {
-													description: "minBackoff defines the initial retry delay. Gets doubled for every retry."
-													pattern:     "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
-													type:        "string"
+													description: """
+														minBackoff defines the initial retry delay. Gets doubled for every retry.
+
+														If unset, the operator assumes 30ms.
+														"""
+													pattern: "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
+													type:    "string"
 												}
 												minShards: {
-													description: "minShards defines the minimum number of shards, i.e. amount of concurrency."
-													type:        "integer"
+													description: """
+														minShards defines the minimum number of shards, i.e. amount of concurrency.
+
+														If unset or zero, the operator assumes 1.
+														"""
+													minimum: 0
+													type:    "integer"
 												}
 												retryOnRateLimit: {
 													description: """
@@ -86037,8 +86525,33 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 													pattern: "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$"
 													type:    "string"
 												}
+												shardByLabels: {
+													description: """
+														shardByLabels defines an optional list of label names used to assign
+														series to shards instead of hashing by internal series reference ID.
+														Series sharing the same values for these labels are grouped together,
+														improving batch locality and Remote Write 2.0 symbol-table deduplication.
+
+														It requires Prometheus >= v3.17.0. Currently not supported by Thanos.
+														"""
+													items: {
+														description: """
+															LabelName is a valid Prometheus label name.
+															For Prometheus 3.x, a label name is valid if it contains UTF-8 characters.
+															For Prometheus 2.x, a label name is only valid if it contains ASCII characters, letters, numbers, as well as underscores.
+															"""
+														minLength: 1
+														type:      "string"
+													}
+													type:                     "array"
+													"x-kubernetes-list-type": "set"
+												}
 											}
 											type: "object"
+											"x-kubernetes-validations": [{
+												message: "minShards must be less than or equal to maxShards (50 if unset or zero)"
+												rule:    "has(self.minShards) ? self.minShards <= (has(self.maxShards) && self.maxShards != 0 ? self.maxShards : 50) : true"
+											}]
 										}
 										remoteTimeout: {
 											description: "remoteTimeout defines the timeout for requests to the remote write endpoint."
@@ -86089,7 +86602,7 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 
 												It requires Prometheus >= v2.26.0 or Thanos >= v0.24.0.
 
-												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, or `azureAd`.
+												Cannot be set at the same time as `authorization`, `basicAuth`, `oauth2`, `azureAd`, or `googleIAM`.
 												"""
 											properties: {
 												accessKey: {
@@ -86171,6 +86684,17 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 													required:                ["key"]
 													type:                    "object"
 													"x-kubernetes-map-type": "atomic"
+												}
+												serviceName: {
+													description: """
+														serviceName defines the name of the AWS service to sign requests for.
+														If not specified, the default value is `aps` for Amazon Managed Service
+														for Prometheus (AMP) or `s3` for S3-compatible remote write.
+														It requires Prometheus >= v3.5.0 or Thanos >= v0.40.0.
+														It is currently not supported by Alertmanager.
+														"""
+													minLength: 1
+													type:      "string"
 												}
 												useFIPSSTSEndpoint: {
 													description: """
@@ -86510,6 +87034,13 @@ customresourcedefinition: "thanosrulers.monitoring.coreos.com": {
 									}
 									required: ["url"]
 									type:     "object"
+									"x-kubernetes-validations": [{
+										message: "mode 'Stateless' or 'StatelessST' requires messageVersion to be 'V2.0'"
+										rule:    "!has(self.mode) || self.mode == 'None' || (has(self.messageVersion) && self.messageVersion == 'V2.0')"
+									}, {
+										message: "sendNativeHistograms cannot be false when mode is 'Stateless' or 'StatelessST'"
+										rule:    "!has(self.mode) || self.mode == 'None' || !has(self.sendNativeHistograms) || self.sendNativeHistograms"
+									}]
 								}
 								type: "array"
 							}

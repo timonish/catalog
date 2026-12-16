@@ -5,14 +5,14 @@ A [Timoni](https://timoni.sh) module for deploying [Prometheus Operator](https:/
 ## Version
 
 <!-- versions:start -->
-Latest module version is `0.95.2-1`, packaging the upstream release
-[v0.95.2](https://github.com/prometheus-operator/prometheus-operator/releases/tag/v0.95.2)
+Latest module version is `0.96.0-0`, packaging the upstream release
+[v0.96.0](https://github.com/prometheus-operator/prometheus-operator/releases/tag/v0.96.0)
 with the following container images:
 
 | Image | Tag | Digest |
 |---|---|---|
-| `quay.io/prometheus-operator/prometheus-operator` | v0.95.2 | `sha256:7986c2afa118c9dea07d01c5e1a29555824582e92f6ee8607591d1a7178acf29` |
-| `quay.io/prometheus-operator/prometheus-config-reloader` | v0.95.2 | `sha256:cc74ddedad4ab1c49446971f6d51302ad4303d8660a2018af925c7f62c114304` |
+| `quay.io/prometheus-operator/prometheus-operator` | v0.96.0 | `sha256:a723905fc35f36f63aad2cfbf2487d284fc0f5250ab64995581798a4750aabb0` |
+| `quay.io/prometheus-operator/prometheus-config-reloader` | v0.96.0 | `sha256:02d6d5a3370df886addab82bc6c117c7b103899964e886d919a12bdd3a775a2d` |
 <!-- versions:end -->
 
 ## Prerequisites
