@@ -6,12 +6,12 @@ package main
 values: {
 	image: {
 		repository: *"quay.io/prometheus-operator/prometheus-operator" | string
-		tag:        *"v0.95.2" | string
-		digest:     *"sha256:7986c2afa118c9dea07d01c5e1a29555824582e92f6ee8607591d1a7178acf29" | string
+		tag:        *"v0.96.0" | string
+		digest:     *"sha256:a723905fc35f36f63aad2cfbf2487d284fc0f5250ab64995581798a4750aabb0" | string
 	}
 	configReloader: image: {
 		repository: *"quay.io/prometheus-operator/prometheus-config-reloader" | string
-		tag:        *"v0.95.2" | string
-		digest:     *"sha256:cc74ddedad4ab1c49446971f6d51302ad4303d8660a2018af925c7f62c114304" | string
+		tag:        *"v0.96.0" | string
+		digest:     *"sha256:02d6d5a3370df886addab82bc6c117c7b103899964e886d919a12bdd3a775a2d" | string
 	}
 }

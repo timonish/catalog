@@ -1,10 +1,14 @@
 {
   "name": "prometheus-operator",
   "repo": "prometheus-operator/prometheus-operator",
-  "tag": "v0.95.2",
-  "commit": "a77fdf1862a4b99af15373607435d93af40d1646",
-  "moduleVersion": "0.95.2-1",
+  "tag": "v0.96.0",
+  "commit": "58a89e91664749654874a06d26cb654755efb48e",
+  "moduleVersion": "0.96.0-0",
   "moduleReleases": [
+    {
+      "version": "0.96.0-0",
+      "releasedAt": "2026-12-16T02:09:10.150Z"
+    },
     {
       "version": "0.95.2-1",
       "releasedAt": "2026-11-25T10:33:35.080Z"
@@ -61,16 +65,16 @@
   "images": {
     "prometheus-operator": {
       "repository": "quay.io/prometheus-operator/prometheus-operator",
-      "tag": "v0.95.2",
-      "digest": "sha256:7986c2afa118c9dea07d01c5e1a29555824582e92f6ee8607591d1a7178acf29"
+      "tag": "v0.96.0",
+      "digest": "sha256:a723905fc35f36f63aad2cfbf2487d284fc0f5250ab64995581798a4750aabb0"
     },
     "prometheus-config-reloader": {
       "repository": "quay.io/prometheus-operator/prometheus-config-reloader",
-      "tag": "v0.95.2",
-      "digest": "sha256:cc74ddedad4ab1c49446971f6d51302ad4303d8660a2018af925c7f62c114304"
+      "tag": "v0.96.0",
+      "digest": "sha256:02d6d5a3370df886addab82bc6c117c7b103899964e886d919a12bdd3a775a2d"
     }
   },
-  "crdsDigest": "sha256:4bc269572c7b0a6849a6933eef2843bf2a0eaa6e55eb5d7b185efe1d2dc44335",
-  "generatedDigest": "sha256:2403b443606adf328f16a78caae5906ac00cc903cf089a83a0943856fa974736",
-  "updatedAt": "2026-11-25T10:33:35.080Z"
+  "crdsDigest": "sha256:c376a7be496538663958e2ac55ac726857f6b785384af9aa69f2bf4499b42be2",
+  "generatedDigest": "sha256:d3278a30dcc694bb4d8e49294907816fdace702e76660ee0bef96b1d02c3fe0b",
+  "updatedAt": "2026-12-16T02:09:10.150Z"
 }
