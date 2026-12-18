@@ -520,6 +520,20 @@ customresourcedefinition: "challenges.acme.cert-manager.io": {
 												required: ["tokenSecretRef"]
 												type:     "object"
 											}
+											nameservers: {
+												description: """
+													Nameservers defines a list of DNS nameservers to use for DNS01 propagation
+													checks. Each entry must be in the format `<host>:<port>` for plain DNS,
+													where host may be an IP address or hostname, or
+													`https://<DoH RFC 8484 server address>` for DNS over HTTPS. If not set,
+													the controller's configured global DNS01 recursive nameservers are used.
+													When specified, this overrides the global nameservers for this solver
+													only, and disables the authoritative nameserver check.
+													"""
+												items: type: "string"
+												type:                     "array"
+												"x-kubernetes-list-type": "atomic"
+											}
 											rfc2136: {
 												description: """
 													Use RFC2136 ("Dynamic Updates in the Domain Name System") (https://datatracker.ietf.org/doc/rfc2136/)
@@ -812,7 +826,7 @@ customresourcedefinition: "challenges.acme.cert-manager.io": {
 															When solving an HTTP-01 challenge, cert-manager creates an HTTPRoute.
 															cert-manager needs to know which parentRefs should be used when creating
 															the HTTPRoute. Usually, the parentRef references a Gateway. See:
-															https://gateway-api.sigs.k8s.io/api-types/httproute/#attaching-to-gateways
+															https://gateway-api.sigs.k8s.io/reference/api-types/httproute/#attaching-to-gateways
 															"""
 														items: {
 															description: """
@@ -4681,7 +4695,11 @@ customresourcedefinition: "certificaterequests.cert-manager.io": {
 									ExtKeyUsage extension, these extensions must have the same values
 									as specified here without any additional values.
 
-									If unset, defaults to `digital signature` and `key encipherment`.
+									If unset, defaults to `digital signature` and `key encipherment`, or to
+									`digital signature` alone if the CSR has an ECDSA, Ed25519 or ML-DSA
+									public key. A CSR with an ECDSA or Ed25519 public key which encodes
+									`digital signature` and `key encipherment` is also accepted, and is
+									issued with those usages.
 									"""
 								items: {
 									description: """
@@ -4910,6 +4928,11 @@ customresourcedefinition: "certificates.cert-manager.io": {
 				priority: 1
 				type:     "string"
 			}, {
+				jsonPath: ".status.notAfter"
+				name:     "Expiration"
+				priority: 1
+				type:     "string"
+			}, {
 				description: "CreationTimestamp is a timestamp representing the server time when this object was created. It is not guaranteed to be set in happens-before order across separate operations. Clients may not set this value. It is represented in RFC3339 form and is in UTC."
 				jsonPath:    ".metadata.creationTimestamp"
 				name:        "Age"
@@ -4991,7 +5014,10 @@ customresourcedefinition: "certificates.cert-manager.io": {
 								type: "string"
 							}
 							dnsNames: {
-								description: "Requested DNS subject alternative names."
+								description: """
+									Requested DNS subject alternative names.
+									Values must be unique.
+									"""
 								items: type: "string"
 								type:                     "array"
 								"x-kubernetes-list-type": "atomic"
@@ -5024,7 +5050,11 @@ customresourcedefinition: "certificates.cert-manager.io": {
 								type: "boolean"
 							}
 							ipAddresses: {
-								description: "Requested IP address subject alternative names."
+								description: """
+									Requested IP address subject alternative names.
+									Values must be unique. Addresses are compared by parsed value, so
+									equivalent spellings of one address count as duplicates.
+									"""
 								items: type: "string"
 								type:                     "array"
 								"x-kubernetes-list-type": "atomic"
@@ -5372,16 +5402,20 @@ customresourcedefinition: "certificates.cert-manager.io": {
 											Algorithm is the private key algorithm of the corresponding private key
 											for this certificate.
 
-											If provided, allowed values are either `RSA`, `ECDSA` or `Ed25519`.
+											If provided, allowed values are either `RSA`, `ECDSA`, `Ed25519` or
+											`MLDSA`. `MLDSA` requires the `MLDSAPrivateKeys` feature gate.
 											If `algorithm` is specified and `size` is not provided,
 											key size of 2048 will be used for `RSA` key algorithm and
-											key size of 256 will be used for `ECDSA` key algorithm.
+											key size of 384 will be used for `ECDSA` key algorithm.
 											key size is ignored when using the `Ed25519` key algorithm.
+											If `algorithm` is `MLDSA` and `size` is not provided, the ML-DSA-44
+											parameter set will be used.
 											"""
 										enum: [
 											"RSA",
 											"ECDSA",
 											"Ed25519",
+											"MLDSA",
 										]
 										type: "string"
 									}
@@ -5393,6 +5427,7 @@ customresourcedefinition: "certificates.cert-manager.io": {
 											If provided, allowed values are `PKCS1` and `PKCS8` standing for PKCS#1
 											and PKCS#8, respectively.
 											Defaults to `PKCS1` if not specified.
+											`MLDSA` keys are always encoded as PKCS#8, whatever this field says.
 											"""
 										enum: [
 											"PKCS1",
@@ -5422,14 +5457,23 @@ customresourcedefinition: "certificates.cert-manager.io": {
 									}
 									size: {
 										description: """
-											Size is the key bit size of the corresponding private key for this certificate.
+											Size is the key bit size of the corresponding private key for this certificate,
+											or the parameter set for the `MLDSA` key algorithm.
 
-											If `algorithm` is set to `RSA`, valid values are `2048`, `4096` or `8192`,
+											If `algorithm` is set to `RSA`, valid values are between `2048` and `8192`,
+											for example `2048`, `3072` or `4096`,
 											and will default to `2048` if not specified.
 											If `algorithm` is set to `ECDSA`, valid values are `256`, `384` or `521`,
-											and will default to `256` if not specified.
+											and will default to `384` if not specified.
 											If `algorithm` is set to `Ed25519`, Size is ignored.
+											If `algorithm` is set to `MLDSA`, valid values are `44`, `65` or `87`,
+											selecting the ML-DSA-44, ML-DSA-65 or ML-DSA-87 parameter set, and will
+											default to `44` if not specified.
 											No other values are allowed.
+
+											Default sizes are subject to change. An existing key on an old default
+											is kept, so upgrading cert-manager does not re-issue the Certificate:
+											the new default applies when it is next issued. Set `size` to opt out.
 											"""
 										type: "integer"
 									}
@@ -5472,8 +5516,10 @@ customresourcedefinition: "certificates.cert-manager.io": {
 									minutes.
 									Cannot be set if the `renewBefore` field is set.
 									"""
-								format: "int32"
-								type:   "integer"
+								format:  "int32"
+								maximum: 99
+								minimum: 1
+								type:    "integer"
 							}
 							renewal: {
 								description: """
@@ -5588,6 +5634,8 @@ customresourcedefinition: "certificates.cert-manager.io": {
 									Allowed values for RSA keys: SHA256WithRSA, SHA384WithRSA, SHA512WithRSA.
 									Allowed values for ECDSA keys: ECDSAWithSHA256, ECDSAWithSHA384, ECDSAWithSHA512.
 									Allowed values for Ed25519 keys: PureEd25519.
+									Must be unset for MLDSA keys: the signature algorithm follows from the
+									key's parameter set.
 									"""
 								enum: [
 									"SHA256WithRSA",
@@ -5671,7 +5719,9 @@ customresourcedefinition: "certificates.cert-manager.io": {
 									resources. If `encodeUsagesInRequest` is unset or set to `true`, the usages
 									will additionally be encoded in the `request` field which contains the CSR blob.
 
-									If unset, defaults to `digital signature` and `key encipherment`.
+									If unset, defaults to `digital signature` and `key encipherment`, or to
+									`digital signature` alone for the `ECDSA`, `Ed25519` and `MLDSA` key
+									algorithms.
 									"""
 								items: {
 									description: """
@@ -6156,7 +6206,7 @@ customresourcedefinition: "clusterissuers.cert-manager.io": {
 											"DST Root CA X3" or "ISRG Root X1" for the newer Let's Encrypt root CA.
 											This value picks the first certificate bundle in the combined set of
 											ACME default and alternative chains that has a root-most certificate with
-											this value as its issuer's commonname.
+											this value as its issuer's common name.
 											"""
 										maxLength: 64
 										type:      "string"
@@ -6196,6 +6246,18 @@ customresourcedefinition: "clusterissuers.cert-manager.io": {
 											"""
 										type: "string"
 									}
+									renewalInformationSource: {
+										default: "ARI"
+										description: """
+											RenewalInformationSource allows fetching ACME Renewal Information from the ACME CA
+											server. Default is `ARI`.
+											"""
+										enum: [
+											"ARI",
+											"None",
+										]
+										type: "string"
+									}
 									server: {
 										description: """
 											Server is the URL used to access the ACME server's 'directory' endpoint.
@@ -6224,7 +6286,13 @@ customresourcedefinition: "clusterissuers.cert-manager.io": {
 											Solvers is a list of challenge solvers that will be used to solve
 											ACME challenges for the matching domains.
 											Solver configurations must be provided in order to obtain certificates
-											from an ACME server.
+											from an ACME server, unless the ACME server pre-authorizes every
+											identifier on every order, including renewals, out of band
+											(e.g. pre-validated domains), in which case solvers may be omitted
+											and no Challenge resources will be created. If any identifier on an
+											order is not pre-authorized and no solver matches it, the order will
+											remain pending indefinitely, with only a Warning event recorded
+											against it.
 											For more information, see: https://cert-manager.io/docs/configuration/acme/
 											"""
 										items: {
@@ -6625,6 +6693,20 @@ customresourcedefinition: "clusterissuers.cert-manager.io": {
 															required: ["tokenSecretRef"]
 															type:     "object"
 														}
+														nameservers: {
+															description: """
+																Nameservers defines a list of DNS nameservers to use for DNS01 propagation
+																checks. Each entry must be in the format `<host>:<port>` for plain DNS,
+																where host may be an IP address or hostname, or
+																`https://<DoH RFC 8484 server address>` for DNS over HTTPS. If not set,
+																the controller's configured global DNS01 recursive nameservers are used.
+																When specified, this overrides the global nameservers for this solver
+																only, and disables the authoritative nameserver check.
+																"""
+															items: type: "string"
+															type:                     "array"
+															"x-kubernetes-list-type": "atomic"
+														}
 														rfc2136: {
 															description: """
 																Use RFC2136 ("Dynamic Updates in the Domain Name System") (https://datatracker.ietf.org/doc/rfc2136/)
@@ -6917,7 +6999,7 @@ customresourcedefinition: "clusterissuers.cert-manager.io": {
 																		When solving an HTTP-01 challenge, cert-manager creates an HTTPRoute.
 																		cert-manager needs to know which parentRefs should be used when creating
 																		the HTTPRoute. Usually, the parentRef references a Gateway. See:
-																		https://gateway-api.sigs.k8s.io/api-types/httproute/#attaching-to-gateways
+																		https://gateway-api.sigs.k8s.io/reference/api-types/httproute/#attaching-to-gateways
 																		"""
 																	items: {
 																		description: """
@@ -10664,6 +10746,11 @@ customresourcedefinition: "clusterissuers.cert-manager.io": {
 												description: """
 													TSGID is the Tenant Service Group ID used to scope the OAuth 2.0 access token,
 													for example "1234567890". The tsg_id: prefix is added automatically.
+													It must be the 10-digit TSG ID of the tenant, not a workspace ID. If it is
+													shorter than 10 digits, for example because a workspace ID was used by
+													mistake, the Issuer does not become Ready and reports that the scope is
+													not in the format "tsg_id:<TSG_ID>". To issue certificates in a
+													workspace, set WorkspaceID as well.
 													This field is required.
 													"""
 												type: "string"
@@ -10672,6 +10759,16 @@ customresourcedefinition: "clusterissuers.cert-manager.io": {
 												description: """
 													URL is the base URL for the NGTS API endpoint.
 													Defaults to "https://api.strata.paloaltonetworks.com/ngts" if not set.
+													"""
+												type: "string"
+											}
+											workspaceID: {
+												description: """
+													WorkspaceID is the ID of the NGTS workspace to send requests to,
+													for example "1001". When set, it is sent as the workspace_id query
+													parameter on every NGTS API request. It does not replace TSGID: the
+													access token is still scoped to the tenant, so TSGID must remain the
+													tenant's 10-digit TSG ID. If not set, no workspace is sent.
 													"""
 												type: "string"
 											}
@@ -11073,7 +11170,7 @@ customresourcedefinition: "issuers.cert-manager.io": {
 											"DST Root CA X3" or "ISRG Root X1" for the newer Let's Encrypt root CA.
 											This value picks the first certificate bundle in the combined set of
 											ACME default and alternative chains that has a root-most certificate with
-											this value as its issuer's commonname.
+											this value as its issuer's common name.
 											"""
 										maxLength: 64
 										type:      "string"
@@ -11113,6 +11210,18 @@ customresourcedefinition: "issuers.cert-manager.io": {
 											"""
 										type: "string"
 									}
+									renewalInformationSource: {
+										default: "ARI"
+										description: """
+											RenewalInformationSource allows fetching ACME Renewal Information from the ACME CA
+											server. Default is `ARI`.
+											"""
+										enum: [
+											"ARI",
+											"None",
+										]
+										type: "string"
+									}
 									server: {
 										description: """
 											Server is the URL used to access the ACME server's 'directory' endpoint.
@@ -11141,7 +11250,13 @@ customresourcedefinition: "issuers.cert-manager.io": {
 											Solvers is a list of challenge solvers that will be used to solve
 											ACME challenges for the matching domains.
 											Solver configurations must be provided in order to obtain certificates
-											from an ACME server.
+											from an ACME server, unless the ACME server pre-authorizes every
+											identifier on every order, including renewals, out of band
+											(e.g. pre-validated domains), in which case solvers may be omitted
+											and no Challenge resources will be created. If any identifier on an
+											order is not pre-authorized and no solver matches it, the order will
+											remain pending indefinitely, with only a Warning event recorded
+											against it.
 											For more information, see: https://cert-manager.io/docs/configuration/acme/
 											"""
 										items: {
@@ -11542,6 +11657,20 @@ customresourcedefinition: "issuers.cert-manager.io": {
 															required: ["tokenSecretRef"]
 															type:     "object"
 														}
+														nameservers: {
+															description: """
+																Nameservers defines a list of DNS nameservers to use for DNS01 propagation
+																checks. Each entry must be in the format `<host>:<port>` for plain DNS,
+																where host may be an IP address or hostname, or
+																`https://<DoH RFC 8484 server address>` for DNS over HTTPS. If not set,
+																the controller's configured global DNS01 recursive nameservers are used.
+																When specified, this overrides the global nameservers for this solver
+																only, and disables the authoritative nameserver check.
+																"""
+															items: type: "string"
+															type:                     "array"
+															"x-kubernetes-list-type": "atomic"
+														}
 														rfc2136: {
 															description: """
 																Use RFC2136 ("Dynamic Updates in the Domain Name System") (https://datatracker.ietf.org/doc/rfc2136/)
@@ -11834,7 +11963,7 @@ customresourcedefinition: "issuers.cert-manager.io": {
 																		When solving an HTTP-01 challenge, cert-manager creates an HTTPRoute.
 																		cert-manager needs to know which parentRefs should be used when creating
 																		the HTTPRoute. Usually, the parentRef references a Gateway. See:
-																		https://gateway-api.sigs.k8s.io/api-types/httproute/#attaching-to-gateways
+																		https://gateway-api.sigs.k8s.io/reference/api-types/httproute/#attaching-to-gateways
 																		"""
 																	items: {
 																		description: """
@@ -15581,6 +15710,11 @@ customresourcedefinition: "issuers.cert-manager.io": {
 												description: """
 													TSGID is the Tenant Service Group ID used to scope the OAuth 2.0 access token,
 													for example "1234567890". The tsg_id: prefix is added automatically.
+													It must be the 10-digit TSG ID of the tenant, not a workspace ID. If it is
+													shorter than 10 digits, for example because a workspace ID was used by
+													mistake, the Issuer does not become Ready and reports that the scope is
+													not in the format "tsg_id:<TSG_ID>". To issue certificates in a
+													workspace, set WorkspaceID as well.
 													This field is required.
 													"""
 												type: "string"
@@ -15589,6 +15723,16 @@ customresourcedefinition: "issuers.cert-manager.io": {
 												description: """
 													URL is the base URL for the NGTS API endpoint.
 													Defaults to "https://api.strata.paloaltonetworks.com/ngts" if not set.
+													"""
+												type: "string"
+											}
+											workspaceID: {
+												description: """
+													WorkspaceID is the ID of the NGTS workspace to send requests to,
+													for example "1001". When set, it is sent as the workspace_id query
+													parameter on every NGTS API request. It does not replace TSGID: the
+													access token is still scoped to the tenant, so TSGID must remain the
+													tenant's 10-digit TSG ID. If not set, no workspace is sent.
 													"""
 												type: "string"
 											}

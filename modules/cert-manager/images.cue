@@ -6,22 +6,22 @@ package main
 values: {
 	controller: image: {
 		repository: *"quay.io/jetstack/cert-manager-controller" | string
-		tag:        *"v1.21.3" | string
-		digest:     *"sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc" | string
+		tag:        *"v1.22.0" | string
+		digest:     *"sha256:cf1702d844d598bb53e8a4dd4effe4f841b3794859283f82fb8f450dd0e46802" | string
 	}
 	webhook: image: {
 		repository: *"quay.io/jetstack/cert-manager-webhook" | string
-		tag:        *"v1.21.3" | string
-		digest:     *"sha256:055ac8e9de6a0ba6763794838fe38944acc650f68ebe1b01dd8be079e580f458" | string
+		tag:        *"v1.22.0" | string
+		digest:     *"sha256:22153db422d5069ee492b77d62891e4b8b9ab9dd11f18eaee0ff24d4af89ee5b" | string
 	}
 	cainjector: image: {
 		repository: *"quay.io/jetstack/cert-manager-cainjector" | string
-		tag:        *"v1.21.3" | string
-		digest:     *"sha256:083d0e906f8eb44e255fe4ff817ae54e49f9ed82e22f1011bb4e9e4f4b8a641f" | string
+		tag:        *"v1.22.0" | string
+		digest:     *"sha256:bdadc8b553f396f148ad62586b573f8faf47a1e4fc4891114374e1ac387aa7ca" | string
 	}
 	acmesolver: image: {
 		repository: *"quay.io/jetstack/cert-manager-acmesolver" | string
-		tag:        *"v1.21.3" | string
-		digest:     *"sha256:c8c1225bb2fe8ab37a330b77f0d8c2ee6a41210fcb54fc07ca606ab9a022b8b7" | string
+		tag:        *"v1.22.0" | string
+		digest:     *"sha256:e2ee200a9dbff9adc03965c64177513412deae42f7a5b838f75567b58c5b9cbb" | string
 	}
 }
