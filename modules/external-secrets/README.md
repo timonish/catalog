@@ -5,13 +5,13 @@ A [Timoni](https://timoni.sh) module for deploying [External Secrets Operator](h
 ## Version
 
 <!-- versions:start -->
-Latest module version is `2.15.0-1`, packaging the upstream release
-[v2.15.0](https://github.com/external-secrets/external-secrets/releases/tag/v2.15.0)
+Latest module version is `3.0.0-0`, packaging the upstream release
+[v3.0.0](https://github.com/external-secrets/external-secrets/releases/tag/v3.0.0)
 with the following container images:
 
 | Image | Tag | Digest |
 |---|---|---|
-| `ghcr.io/external-secrets/external-secrets` | v2.15.0 | `sha256:6888f243e5f8f7592c6d7fae2a5547c9e33531441b47b53807b9093b25a00e31` |
+| `ghcr.io/external-secrets/external-secrets` | v3.0.0 | `sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069` |
 <!-- versions:end -->
 
 To list all available versions and their digests:
