@@ -6,12 +6,12 @@ package main
 values: {
 	image: {
 		repository: *"registry.k8s.io/metrics-server/metrics-server" | string
-		tag:        *"v0.9.1" | string
-		digest:     *"sha256:9b0ba1926e1d3089673f45461c3c1416109dea33b3ba3434048defd380df329b" | string
+		tag:        *"v0.9.2" | string
+		digest:     *"sha256:4d9d1c00911c693b5c17f5306c76955822a9c4b822ae6e8d37ff6829b5eadbd1" | string
 	}
 	addonResizer: image: {
 		repository: *"registry.k8s.io/autoscaling/addon-resizer" | string
-		tag:        *"1.8.24" | string
-		digest:     *"sha256:bcf3d19331e8cb1adf7e834aac0c7a98653bb27604d36482a2fa888dc566463a" | string
+		tag:        *"1.9.0" | string
+		digest:     *"sha256:df84fdafd234eb3e1163545b3eef9b19e50108e171a6dc6f07ac644588534077" | string
 	}
 }
