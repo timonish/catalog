@@ -8,7 +8,7 @@ crds: experimental: customresourcedefinition: "backendtlspolicies.gateway.networ
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		labels: "gateway.networking.k8s.io/policy": "Direct"
@@ -1574,7 +1574,7 @@ crds: experimental: customresourcedefinition: "gatewayclasses.gateway.networking
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		name: "gatewayclasses.gateway.networking.k8s.io"
@@ -2174,7 +2174,7 @@ crds: experimental: customresourcedefinition: "gateways.gateway.networking.k8s.i
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		name: "gateways.gateway.networking.k8s.io"
@@ -3150,9 +3150,8 @@ crds: experimental: customresourcedefinition: "gateways.gateway.networking.k8s.i
 																		to be.
 
 																		It is expected that implementations will buffer the request body up to
-																		`forwardBody.maxSize` bytes. Bodies over that size must be rejected with a
-																		4xx series error (413 or 403 are common examples), and fail processing
-																		of the filter.
+																		`forwardBody.maxSize` bytes. Bodies over that size must be rejected with
+																		a 413 status code, and fail processing of the filter.
 
 																		If unset, or `forwardBody.maxSize` is set to `0`, then the body will not
 																		be forwarded.
@@ -3163,15 +3162,10 @@ crds: experimental: customresourcedefinition: "gateways.gateway.networking.k8s.i
 																		description: """
 																			MaxSize specifies how large in bytes the largest body that will be buffered
 																			and sent to the authorization server. If the body size is larger than
-																			`maxSize`, then the body sent to the authorization server must be
-																			truncated to `maxSize` bytes.
+																			`maxSize`, then the request must be rejected with a 413 status code,
+																			and fail processing of the filter.
 
-																			Experimental note: This behavior needs to be checked against
-																			various dataplanes; it may need to be changed.
-																			See https://github.com/kubernetes-sigs/gateway-api/pull/4001#discussion_r2291405746
-																			for more.
-
-																			If 0, the body will not be sent to the authorization server.
+																			If unset, or set to 0, the body will not be sent to the authorization server.
 																			"""
 																		format:  "int32"
 																		minimum: 0
@@ -3245,11 +3239,32 @@ crds: experimental: customresourcedefinition: "gateways.gateway.networking.k8s.i
 																		}
 																		allowedResponseHeaders: {
 																			description: """
-																				AllowedResponseHeaders specifies what headers from the authorization response
-																				will be copied into the request to the backend.
+																				AllowedResponseHeaders specifies which headers from the authorization
+																				response will be copied into the request to the backend.
 
-																				If this list is empty, then all headers from the authorization server
-																				except Authority or Host must be copied.
+																				If this list is empty, then no headers are to be copied from the
+																				authorization response.
+
+																				In order to prevent request smuggling, configuration MUST be rejected if
+																				any of the following control headers are listed:
+																				* `Content-Length`
+																				* `Transfer-Encoding`
+																				* `TE`
+																				* `Connection`
+																				* `Keep-Alive`
+																				* `Upgrade`
+																				* `Proxy-Connection`
+																				* `Trailer`
+																				* `HTTP2-Settings`
+																				* `Expect`
+																				* `Host`
+																				* `Authority`
+																				* `:authority`
+																				* `Proxy-Authenticate`
+																				* `Proxy-Authorization`
+
+																				Headers named by the authorization response's `Connection` header
+																				MUST also be rejected.
 																				"""
 																			items: type: "string"
 																			maxItems:                 64
@@ -5481,9 +5496,8 @@ crds: experimental: customresourcedefinition: "gateways.gateway.networking.k8s.i
 																		to be.
 
 																		It is expected that implementations will buffer the request body up to
-																		`forwardBody.maxSize` bytes. Bodies over that size must be rejected with a
-																		4xx series error (413 or 403 are common examples), and fail processing
-																		of the filter.
+																		`forwardBody.maxSize` bytes. Bodies over that size must be rejected with
+																		a 413 status code, and fail processing of the filter.
 
 																		If unset, or `forwardBody.maxSize` is set to `0`, then the body will not
 																		be forwarded.
@@ -5494,15 +5508,10 @@ crds: experimental: customresourcedefinition: "gateways.gateway.networking.k8s.i
 																		description: """
 																			MaxSize specifies how large in bytes the largest body that will be buffered
 																			and sent to the authorization server. If the body size is larger than
-																			`maxSize`, then the body sent to the authorization server must be
-																			truncated to `maxSize` bytes.
+																			`maxSize`, then the request must be rejected with a 413 status code,
+																			and fail processing of the filter.
 
-																			Experimental note: This behavior needs to be checked against
-																			various dataplanes; it may need to be changed.
-																			See https://github.com/kubernetes-sigs/gateway-api/pull/4001#discussion_r2291405746
-																			for more.
-
-																			If 0, the body will not be sent to the authorization server.
+																			If unset, or set to 0, the body will not be sent to the authorization server.
 																			"""
 																		format:  "int32"
 																		minimum: 0
@@ -5576,11 +5585,32 @@ crds: experimental: customresourcedefinition: "gateways.gateway.networking.k8s.i
 																		}
 																		allowedResponseHeaders: {
 																			description: """
-																				AllowedResponseHeaders specifies what headers from the authorization response
-																				will be copied into the request to the backend.
+																				AllowedResponseHeaders specifies which headers from the authorization
+																				response will be copied into the request to the backend.
 
-																				If this list is empty, then all headers from the authorization server
-																				except Authority or Host must be copied.
+																				If this list is empty, then no headers are to be copied from the
+																				authorization response.
+
+																				In order to prevent request smuggling, configuration MUST be rejected if
+																				any of the following control headers are listed:
+																				* `Content-Length`
+																				* `Transfer-Encoding`
+																				* `TE`
+																				* `Connection`
+																				* `Keep-Alive`
+																				* `Upgrade`
+																				* `Proxy-Connection`
+																				* `Trailer`
+																				* `HTTP2-Settings`
+																				* `Expect`
+																				* `Host`
+																				* `Authority`
+																				* `:authority`
+																				* `Proxy-Authenticate`
+																				* `Proxy-Authorization`
+
+																				Headers named by the authorization response's `Connection` header
+																				MUST also be rejected.
 																				"""
 																			items: type: "string"
 																			maxItems:                 64
@@ -6863,7 +6893,7 @@ crds: experimental: customresourcedefinition: "grpcroutes.gateway.networking.k8s
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		name: "grpcroutes.gateway.networking.k8s.io"
@@ -9429,7 +9459,7 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		name: "httproutes.gateway.networking.k8s.io"
@@ -10392,9 +10422,8 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																				to be.
 
 																				It is expected that implementations will buffer the request body up to
-																				`forwardBody.maxSize` bytes. Bodies over that size must be rejected with a
-																				4xx series error (413 or 403 are common examples), and fail processing
-																				of the filter.
+																				`forwardBody.maxSize` bytes. Bodies over that size must be rejected with
+																				a 413 status code, and fail processing of the filter.
 
 																				If unset, or `forwardBody.maxSize` is set to `0`, then the body will not
 																				be forwarded.
@@ -10405,15 +10434,10 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																				description: """
 																					MaxSize specifies how large in bytes the largest body that will be buffered
 																					and sent to the authorization server. If the body size is larger than
-																					`maxSize`, then the body sent to the authorization server must be
-																					truncated to `maxSize` bytes.
+																					`maxSize`, then the request must be rejected with a 413 status code,
+																					and fail processing of the filter.
 
-																					Experimental note: This behavior needs to be checked against
-																					various dataplanes; it may need to be changed.
-																					See https://github.com/kubernetes-sigs/gateway-api/pull/4001#discussion_r2291405746
-																					for more.
-
-																					If 0, the body will not be sent to the authorization server.
+																					If unset, or set to 0, the body will not be sent to the authorization server.
 																					"""
 																				format:  "int32"
 																				minimum: 0
@@ -10487,11 +10511,32 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																				}
 																				allowedResponseHeaders: {
 																					description: """
-																						AllowedResponseHeaders specifies what headers from the authorization response
-																						will be copied into the request to the backend.
+																						AllowedResponseHeaders specifies which headers from the authorization
+																						response will be copied into the request to the backend.
 
-																						If this list is empty, then all headers from the authorization server
-																						except Authority or Host must be copied.
+																						If this list is empty, then no headers are to be copied from the
+																						authorization response.
+
+																						In order to prevent request smuggling, configuration MUST be rejected if
+																						any of the following control headers are listed:
+																						* `Content-Length`
+																						* `Transfer-Encoding`
+																						* `TE`
+																						* `Connection`
+																						* `Keep-Alive`
+																						* `Upgrade`
+																						* `Proxy-Connection`
+																						* `Trailer`
+																						* `HTTP2-Settings`
+																						* `Expect`
+																						* `Host`
+																						* `Authority`
+																						* `:authority`
+																						* `Proxy-Authenticate`
+																						* `Proxy-Authorization`
+
+																						Headers named by the authorization response's `Connection` header
+																						MUST also be rejected.
 																						"""
 																					items: type: "string"
 																					maxItems:                 64
@@ -12081,9 +12126,8 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																	to be.
 
 																	It is expected that implementations will buffer the request body up to
-																	`forwardBody.maxSize` bytes. Bodies over that size must be rejected with a
-																	4xx series error (413 or 403 are common examples), and fail processing
-																	of the filter.
+																	`forwardBody.maxSize` bytes. Bodies over that size must be rejected with
+																	a 413 status code, and fail processing of the filter.
 
 																	If unset, or `forwardBody.maxSize` is set to `0`, then the body will not
 																	be forwarded.
@@ -12094,15 +12138,10 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																	description: """
 																		MaxSize specifies how large in bytes the largest body that will be buffered
 																		and sent to the authorization server. If the body size is larger than
-																		`maxSize`, then the body sent to the authorization server must be
-																		truncated to `maxSize` bytes.
+																		`maxSize`, then the request must be rejected with a 413 status code,
+																		and fail processing of the filter.
 
-																		Experimental note: This behavior needs to be checked against
-																		various dataplanes; it may need to be changed.
-																		See https://github.com/kubernetes-sigs/gateway-api/pull/4001#discussion_r2291405746
-																		for more.
-
-																		If 0, the body will not be sent to the authorization server.
+																		If unset, or set to 0, the body will not be sent to the authorization server.
 																		"""
 																	format:  "int32"
 																	minimum: 0
@@ -12176,11 +12215,32 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																	}
 																	allowedResponseHeaders: {
 																		description: """
-																			AllowedResponseHeaders specifies what headers from the authorization response
-																			will be copied into the request to the backend.
+																			AllowedResponseHeaders specifies which headers from the authorization
+																			response will be copied into the request to the backend.
 
-																			If this list is empty, then all headers from the authorization server
-																			except Authority or Host must be copied.
+																			If this list is empty, then no headers are to be copied from the
+																			authorization response.
+
+																			In order to prevent request smuggling, configuration MUST be rejected if
+																			any of the following control headers are listed:
+																			* `Content-Length`
+																			* `Transfer-Encoding`
+																			* `TE`
+																			* `Connection`
+																			* `Keep-Alive`
+																			* `Upgrade`
+																			* `Proxy-Connection`
+																			* `Trailer`
+																			* `HTTP2-Settings`
+																			* `Expect`
+																			* `Host`
+																			* `Authority`
+																			* `:authority`
+																			* `Proxy-Authenticate`
+																			* `Proxy-Authorization`
+
+																			Headers named by the authorization response's `Connection` header
+																			MUST also be rejected.
 																			"""
 																		items: type: "string"
 																		maxItems:                 64
@@ -15122,9 +15182,8 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																				to be.
 
 																				It is expected that implementations will buffer the request body up to
-																				`forwardBody.maxSize` bytes. Bodies over that size must be rejected with a
-																				4xx series error (413 or 403 are common examples), and fail processing
-																				of the filter.
+																				`forwardBody.maxSize` bytes. Bodies over that size must be rejected with
+																				a 413 status code, and fail processing of the filter.
 
 																				If unset, or `forwardBody.maxSize` is set to `0`, then the body will not
 																				be forwarded.
@@ -15135,15 +15194,10 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																				description: """
 																					MaxSize specifies how large in bytes the largest body that will be buffered
 																					and sent to the authorization server. If the body size is larger than
-																					`maxSize`, then the body sent to the authorization server must be
-																					truncated to `maxSize` bytes.
+																					`maxSize`, then the request must be rejected with a 413 status code,
+																					and fail processing of the filter.
 
-																					Experimental note: This behavior needs to be checked against
-																					various dataplanes; it may need to be changed.
-																					See https://github.com/kubernetes-sigs/gateway-api/pull/4001#discussion_r2291405746
-																					for more.
-
-																					If 0, the body will not be sent to the authorization server.
+																					If unset, or set to 0, the body will not be sent to the authorization server.
 																					"""
 																				format:  "int32"
 																				minimum: 0
@@ -15217,11 +15271,32 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																				}
 																				allowedResponseHeaders: {
 																					description: """
-																						AllowedResponseHeaders specifies what headers from the authorization response
-																						will be copied into the request to the backend.
+																						AllowedResponseHeaders specifies which headers from the authorization
+																						response will be copied into the request to the backend.
 
-																						If this list is empty, then all headers from the authorization server
-																						except Authority or Host must be copied.
+																						If this list is empty, then no headers are to be copied from the
+																						authorization response.
+
+																						In order to prevent request smuggling, configuration MUST be rejected if
+																						any of the following control headers are listed:
+																						* `Content-Length`
+																						* `Transfer-Encoding`
+																						* `TE`
+																						* `Connection`
+																						* `Keep-Alive`
+																						* `Upgrade`
+																						* `Proxy-Connection`
+																						* `Trailer`
+																						* `HTTP2-Settings`
+																						* `Expect`
+																						* `Host`
+																						* `Authority`
+																						* `:authority`
+																						* `Proxy-Authenticate`
+																						* `Proxy-Authorization`
+
+																						Headers named by the authorization response's `Connection` header
+																						MUST also be rejected.
 																						"""
 																					items: type: "string"
 																					maxItems:                 64
@@ -16811,9 +16886,8 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																	to be.
 
 																	It is expected that implementations will buffer the request body up to
-																	`forwardBody.maxSize` bytes. Bodies over that size must be rejected with a
-																	4xx series error (413 or 403 are common examples), and fail processing
-																	of the filter.
+																	`forwardBody.maxSize` bytes. Bodies over that size must be rejected with
+																	a 413 status code, and fail processing of the filter.
 
 																	If unset, or `forwardBody.maxSize` is set to `0`, then the body will not
 																	be forwarded.
@@ -16824,15 +16898,10 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																	description: """
 																		MaxSize specifies how large in bytes the largest body that will be buffered
 																		and sent to the authorization server. If the body size is larger than
-																		`maxSize`, then the body sent to the authorization server must be
-																		truncated to `maxSize` bytes.
+																		`maxSize`, then the request must be rejected with a 413 status code,
+																		and fail processing of the filter.
 
-																		Experimental note: This behavior needs to be checked against
-																		various dataplanes; it may need to be changed.
-																		See https://github.com/kubernetes-sigs/gateway-api/pull/4001#discussion_r2291405746
-																		for more.
-
-																		If 0, the body will not be sent to the authorization server.
+																		If unset, or set to 0, the body will not be sent to the authorization server.
 																		"""
 																	format:  "int32"
 																	minimum: 0
@@ -16906,11 +16975,32 @@ crds: experimental: customresourcedefinition: "httproutes.gateway.networking.k8s
 																	}
 																	allowedResponseHeaders: {
 																		description: """
-																			AllowedResponseHeaders specifies what headers from the authorization response
-																			will be copied into the request to the backend.
+																			AllowedResponseHeaders specifies which headers from the authorization
+																			response will be copied into the request to the backend.
 
-																			If this list is empty, then all headers from the authorization server
-																			except Authority or Host must be copied.
+																			If this list is empty, then no headers are to be copied from the
+																			authorization response.
+
+																			In order to prevent request smuggling, configuration MUST be rejected if
+																			any of the following control headers are listed:
+																			* `Content-Length`
+																			* `Transfer-Encoding`
+																			* `TE`
+																			* `Connection`
+																			* `Keep-Alive`
+																			* `Upgrade`
+																			* `Proxy-Connection`
+																			* `Trailer`
+																			* `HTTP2-Settings`
+																			* `Expect`
+																			* `Host`
+																			* `Authority`
+																			* `:authority`
+																			* `Proxy-Authenticate`
+																			* `Proxy-Authorization`
+
+																			Headers named by the authorization response's `Connection` header
+																			MUST also be rejected.
 																			"""
 																		items: type: "string"
 																		maxItems:                 64
@@ -18913,7 +19003,7 @@ crds: experimental: customresourcedefinition: "listenersets.gateway.networking.k
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		name: "listenersets.gateway.networking.k8s.io"
@@ -19402,9 +19492,8 @@ crds: experimental: customresourcedefinition: "listenersets.gateway.networking.k
 																		to be.
 
 																		It is expected that implementations will buffer the request body up to
-																		`forwardBody.maxSize` bytes. Bodies over that size must be rejected with a
-																		4xx series error (413 or 403 are common examples), and fail processing
-																		of the filter.
+																		`forwardBody.maxSize` bytes. Bodies over that size must be rejected with
+																		a 413 status code, and fail processing of the filter.
 
 																		If unset, or `forwardBody.maxSize` is set to `0`, then the body will not
 																		be forwarded.
@@ -19415,15 +19504,10 @@ crds: experimental: customresourcedefinition: "listenersets.gateway.networking.k
 																		description: """
 																			MaxSize specifies how large in bytes the largest body that will be buffered
 																			and sent to the authorization server. If the body size is larger than
-																			`maxSize`, then the body sent to the authorization server must be
-																			truncated to `maxSize` bytes.
+																			`maxSize`, then the request must be rejected with a 413 status code,
+																			and fail processing of the filter.
 
-																			Experimental note: This behavior needs to be checked against
-																			various dataplanes; it may need to be changed.
-																			See https://github.com/kubernetes-sigs/gateway-api/pull/4001#discussion_r2291405746
-																			for more.
-
-																			If 0, the body will not be sent to the authorization server.
+																			If unset, or set to 0, the body will not be sent to the authorization server.
 																			"""
 																		format:  "int32"
 																		minimum: 0
@@ -19497,11 +19581,32 @@ crds: experimental: customresourcedefinition: "listenersets.gateway.networking.k
 																		}
 																		allowedResponseHeaders: {
 																			description: """
-																				AllowedResponseHeaders specifies what headers from the authorization response
-																				will be copied into the request to the backend.
+																				AllowedResponseHeaders specifies which headers from the authorization
+																				response will be copied into the request to the backend.
 
-																				If this list is empty, then all headers from the authorization server
-																				except Authority or Host must be copied.
+																				If this list is empty, then no headers are to be copied from the
+																				authorization response.
+
+																				In order to prevent request smuggling, configuration MUST be rejected if
+																				any of the following control headers are listed:
+																				* `Content-Length`
+																				* `Transfer-Encoding`
+																				* `TE`
+																				* `Connection`
+																				* `Keep-Alive`
+																				* `Upgrade`
+																				* `Proxy-Connection`
+																				* `Trailer`
+																				* `HTTP2-Settings`
+																				* `Expect`
+																				* `Host`
+																				* `Authority`
+																				* `:authority`
+																				* `Proxy-Authenticate`
+																				* `Proxy-Authorization`
+
+																				Headers named by the authorization response's `Connection` header
+																				MUST also be rejected.
 																				"""
 																			items: type: "string"
 																			maxItems:                 64
@@ -20203,7 +20308,7 @@ crds: experimental: customresourcedefinition: "referencegrants.gateway.networkin
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		name: "referencegrants.gateway.networking.k8s.io"
@@ -20620,7 +20725,7 @@ crds: experimental: customresourcedefinition: "tcproutes.gateway.networking.k8s.
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		name: "tcproutes.gateway.networking.k8s.io"
@@ -22214,7 +22319,7 @@ crds: experimental: customresourcedefinition: "tlsroutes.gateway.networking.k8s.
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		name: "tlsroutes.gateway.networking.k8s.io"
@@ -24837,7 +24942,7 @@ crds: experimental: customresourcedefinition: "udproutes.gateway.networking.k8s.
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		name: "udproutes.gateway.networking.k8s.io"
@@ -26425,12 +26530,155 @@ crds: experimental: customresourcedefinition: "udproutes.gateway.networking.k8s.
 		}]
 	}
 }
+crds: experimental: validatingadmissionpolicy: "external-auth-headers.gateway.networking.k8s.io": {
+	apiVersion: "admissionregistration.k8s.io/v1"
+	kind:       "ValidatingAdmissionPolicy"
+	metadata: name: "external-auth-headers.gateway.networking.k8s.io"
+	spec: {
+		failurePolicy: "Fail"
+		matchConstraints: resourceRules: [{
+			apiGroups:   ["gateway.networking.k8s.io"]
+			apiVersions: ["*"]
+			operations: [
+				"CREATE",
+				"UPDATE",
+			]
+			resources: [
+				"httproutes",
+				"gateways",
+				"listenersets",
+			]
+			scope: "Namespaced"
+		}]
+		matchConditions: [{
+			name: "allow-terminating-spec-unchanged-updates"
+			expression: """
+				!(request.operation == 'UPDATE' &&
+				  has(object.metadata.deletionTimestamp) &&
+				  has(object.spec) &&
+				  has(oldObject.spec) &&
+				  object.spec == oldObject.spec)
+				"""
+		}]
+		variables: [{
+			name: "controlHeaders"
+			expression: """
+				['content-length', 'transfer-encoding', 'te', 'connection',
+				 'keep-alive', 'upgrade', 'proxy-connection', 'trailer',
+				 'http2-settings', 'expect', 'host', 'authority', ':authority',
+				 'proxy-authenticate', 'proxy-authorization']
+				"""
+		}, {
+			name: "invalidRuleFilterHeaders"
+			expression: """
+				request.resource.resource == 'httproutes' && has(object.spec) && has(object.spec.rules)
+				  ? object.spec.rules.map(rule,
+				      has(rule.filters)
+				        ? rule.filters.map(f,
+				            has(f.externalAuth) &&
+				            has(f.externalAuth.http) &&
+				            has(f.externalAuth.http.allowedResponseHeaders)
+				              ? f.externalAuth.http.allowedResponseHeaders
+				                  .filter(h,
+				                    size(h) < 1 ||
+				                    size(h) > 256 ||
+				                    !h.matches(r"^[A-Za-z0-9!#$%&'*+\\-.^_`|~]+$") ||
+				                    h.lowerAscii() in variables.controlHeaders)
+				                  .map(h, strings.quote(h))
+				                  .join(', ')
+				              : ''
+				          ).filter(s, s != '').join(', ')
+				        : ''
+				    ).filter(s, s != '').join(', ')
+				  : ''
+				"""
+		}, {
+			name: "invalidBackendFilterHeaders"
+			expression: """
+				request.resource.resource == 'httproutes' && has(object.spec) && has(object.spec.rules)
+				  ? object.spec.rules.map(rule,
+				      has(rule.backendRefs)
+				        ? rule.backendRefs.map(backend,
+				            has(backend.filters)
+				              ? backend.filters.map(f,
+				                  has(f.externalAuth) &&
+				                  has(f.externalAuth.http) &&
+				                  has(f.externalAuth.http.allowedResponseHeaders)
+				                    ? f.externalAuth.http.allowedResponseHeaders
+				                        .filter(h,
+				                          size(h) < 1 ||
+				                          size(h) > 256 ||
+				                          !h.matches(r"^[A-Za-z0-9!#$%&'*+\\-.^_`|~]+$") ||
+				                          h.lowerAscii() in variables.controlHeaders)
+				                        .map(h, strings.quote(h))
+				                        .join(', ')
+				                    : ''
+				                ).filter(s, s != '').join(', ')
+				              : ''
+				          ).filter(s, s != '').join(', ')
+				        : ''
+				    ).filter(s, s != '').join(', ')
+				  : ''
+				"""
+		}, {
+			name: "invalidListenerFilterHeaders"
+			expression: """
+				request.resource.resource in ['gateways', 'listenersets'] && has(object.spec) && has(object.spec.listeners)
+				  ? object.spec.listeners.map(listener,
+				      has(listener.filters) &&
+				      has(listener.filters.requests)
+				        ? listener.filters.requests.map(f,
+				            has(f.externalAuth) &&
+				            has(f.externalAuth.http) &&
+				            has(f.externalAuth.http.allowedResponseHeaders)
+				              ? f.externalAuth.http.allowedResponseHeaders
+				                  .filter(h,
+				                    size(h) < 1 ||
+				                    size(h) > 256 ||
+				                    !h.matches(r"^[A-Za-z0-9!#$%&'*+\\-.^_`|~]+$") ||
+				                    h.lowerAscii() in variables.controlHeaders)
+				                  .map(h, strings.quote(h))
+				                  .join(', ')
+				              : ''
+				          ).filter(s, s != '').join(', ')
+				        : ''
+				    ).filter(s, s != '').join(', ')
+				  : ''
+				"""
+		}]
+		validations: [{
+			expression:        "variables.invalidRuleFilterHeaders == ''"
+			message:           "HTTPRoute rule filters must contain only valid HTTP header names and must not list control headers in externalAuth.http.allowedResponseHeaders."
+			messageExpression: "'HTTPRoute rule filters contain invalid or disallowed header(s) in externalAuth.http.allowedResponseHeaders: ' + variables.invalidRuleFilterHeaders"
+			reason:            "Invalid"
+		}, {
+			expression:        "variables.invalidBackendFilterHeaders == ''"
+			message:           "HTTPRoute backend filters must contain only valid HTTP header names and must not list control headers in externalAuth.http.allowedResponseHeaders."
+			messageExpression: "'HTTPRoute backend filters contain invalid or disallowed header(s) in externalAuth.http.allowedResponseHeaders: ' + variables.invalidBackendFilterHeaders"
+			reason:            "Invalid"
+		}, {
+			expression:        "variables.invalidListenerFilterHeaders == ''"
+			message:           "Gateway and ListenerSet listener filters must contain only valid HTTP header names and must not list control headers in externalAuth.http.allowedResponseHeaders."
+			messageExpression: "'Gateway and ListenerSet listener filters contain invalid or disallowed header(s) in externalAuth.http.allowedResponseHeaders: ' + variables.invalidListenerFilterHeaders"
+			reason:            "Invalid"
+		}]
+	}
+}
+crds: experimental: validatingadmissionpolicybinding: "external-auth-headers.gateway.networking.k8s.io": {
+	apiVersion: "admissionregistration.k8s.io/v1"
+	kind:       "ValidatingAdmissionPolicyBinding"
+	metadata: name: "external-auth-headers.gateway.networking.k8s.io"
+	spec: {
+		policyName:        "external-auth-headers.gateway.networking.k8s.io"
+		validationActions: ["Deny"]
+	}
+}
 crds: experimental: validatingadmissionpolicy: "safe-upgrades.gateway.networking.k8s.io": {
 	apiVersion: "admissionregistration.k8s.io/v1"
 	kind:       "ValidatingAdmissionPolicy"
 	metadata: {
 		annotations: {
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "standard"
 		}
 		name: "safe-upgrades.gateway.networking.k8s.io"
@@ -26469,7 +26717,7 @@ crds: experimental: validatingadmissionpolicybinding: "safe-upgrades.gateway.net
 	kind:       "ValidatingAdmissionPolicyBinding"
 	metadata: {
 		annotations: {
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "standard"
 		}
 		name: "safe-upgrades.gateway.networking.k8s.io"
@@ -26494,7 +26742,7 @@ crds: experimental: customresourcedefinition: "xbackends.gateway.networking.x-k8
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		name: "xbackends.gateway.networking.x-k8s.io"
@@ -27465,7 +27713,7 @@ crds: experimental: customresourcedefinition: "xbackendtrafficpolicies.gateway.n
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		labels: "gateway.networking.k8s.io/policy": "Direct"
@@ -28191,7 +28439,7 @@ crds: experimental: customresourcedefinition: "xmeshes.gateway.networking.x-k8s.
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		name: "xmeshes.gateway.networking.x-k8s.io"
@@ -28474,7 +28722,7 @@ crds: experimental: customresourcedefinition: "xtelemetrypolicies.gateway.networ
 	metadata: {
 		annotations: {
 			"api-approved.kubernetes.io":               "https://github.com/kubernetes-sigs/gateway-api/pull/5371"
-			"gateway.networking.k8s.io/bundle-version": "v1.7.0"
+			"gateway.networking.k8s.io/bundle-version": "v1.7.1"
 			"gateway.networking.k8s.io/channel":        "experimental"
 		}
 		labels: "gateway.networking.k8s.io/policy": "Direct"
