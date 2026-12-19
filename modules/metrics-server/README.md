@@ -5,14 +5,14 @@ A [Timoni](https://timoni.sh) module for deploying [Kubernetes Metrics Server](h
 ## Version
 
 <!-- versions:start -->
-Latest module version is `0.9.1-1`, packaging the upstream release
-[v0.9.1](https://github.com/kubernetes-sigs/metrics-server/releases/tag/v0.9.1)
+Latest module version is `0.9.2-0`, packaging the upstream release
+[v0.9.2](https://github.com/kubernetes-sigs/metrics-server/releases/tag/v0.9.2)
 with the following container images:
 
 | Image | Tag | Digest |
 |---|---|---|
-| `registry.k8s.io/metrics-server/metrics-server` | v0.9.1 | `sha256:9b0ba1926e1d3089673f45461c3c1416109dea33b3ba3434048defd380df329b` |
-| `registry.k8s.io/autoscaling/addon-resizer` | 1.8.24 | `sha256:bcf3d19331e8cb1adf7e834aac0c7a98653bb27604d36482a2fa888dc566463a` |
+| `registry.k8s.io/metrics-server/metrics-server` | v0.9.2 | `sha256:4d9d1c00911c693b5c17f5306c76955822a9c4b822ae6e8d37ff6829b5eadbd1` |
+| `registry.k8s.io/autoscaling/addon-resizer` | 1.9.0 | `sha256:df84fdafd234eb3e1163545b3eef9b19e50108e171a6dc6f07ac644588534077` |
 <!-- versions:end -->
 
 To list all available versions and their digests:
