@@ -1,10 +1,14 @@
 {
   "name": "flux-operator",
   "repo": "controlplaneio-fluxcd/flux-operator",
-  "tag": "v0.65.0",
-  "commit": "532dbb923b477738d214cf78cf4dae8638e624d1",
-  "moduleVersion": "0.65.0-0",
+  "tag": "v0.66.0",
+  "commit": "8f179613db2b31edfc38a82faf94529510e57935",
+  "moduleVersion": "0.66.0-0",
   "moduleReleases": [
+    {
+      "version": "0.66.0-0",
+      "releasedAt": "2026-12-30T13:58:11.804Z"
+    },
     {
       "version": "0.65.0-0",
       "releasedAt": "2026-12-10T22:18:53.440Z"
@@ -65,11 +69,11 @@
   "images": {
     "flux-operator": {
       "repository": "ghcr.io/controlplaneio-fluxcd/flux-operator",
-      "tag": "v0.65.0",
-      "digest": "sha256:5621f0e4df2aa9864ca3419ab60a288d7ccc413d546e72d21eb29d037bc2c464"
+      "tag": "v0.66.0",
+      "digest": "sha256:58e1648cb8a2896e1059433c88985b8fca063ba4265f773ebd8067168a965999"
     }
   },
-  "crdsDigest": "sha256:91b4e9ea07ebc2f515938b85a9118db49ef955235d6ac08d89a51bd2067dd613",
-  "generatedDigest": "sha256:72effd0f025f1946c36092aa4fc19376975e01a9ed9d66ab050483ffa3e86488",
-  "updatedAt": "2026-12-10T22:18:53.440Z"
+  "crdsDigest": "sha256:e9e4b06c7fb0fa927408d6848278d5486e75c8e7a4ace49c2c82e38535f25800",
+  "generatedDigest": "sha256:6a2e58553c5a265d6c6fbe2f5ea0ba43106866930821483c9d2773ac22af69c9",
+  "updatedAt": "2026-12-30T13:58:11.804Z"
 }
