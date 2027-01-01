@@ -1,10 +1,14 @@
 {
   "name": "fluent-operator",
   "repo": "fluent/fluent-operator",
-  "tag": "v3.12.0",
-  "commit": "4203ddbddbbbb188691aee4f0fdbb2fefe31d973",
-  "moduleVersion": "3.12.0-0",
+  "tag": "v3.13.0",
+  "commit": "d2a9783ca1ae6d934b1c9d65619ba9830f4427ff",
+  "moduleVersion": "3.13.0-0",
   "moduleReleases": [
+    {
+      "version": "3.13.0-0",
+      "releasedAt": "2027-01-01T14:48:14.176Z"
+    },
     {
       "version": "3.12.0-0",
       "releasedAt": "2026-12-06T15:29:41.038Z"
@@ -37,11 +41,11 @@
   "images": {
     "fluent-operator": {
       "repository": "ghcr.io/fluent/fluent-operator/fluent-operator",
-      "tag": "v3.12.0",
-      "digest": "sha256:06807e04ddabf232f9e622498b986a25efe11412673f0cf6a9dee18b61591f1c"
+      "tag": "v3.13.0",
+      "digest": "sha256:350a81d97e739190d621a9ac865d869f661e7d6d738a6ebd686629df7bf33585"
     }
   },
-  "crdsDigest": "sha256:757ece9a43b64c19874d967cc533e23d32a52c0ed4d687f62843d35c334ccf86",
-  "generatedDigest": "sha256:e4c940396d3fe41767adb41da64c94e40a150d8fb641a99600e1d588742e9906",
-  "updatedAt": "2026-12-06T15:29:41.038Z"
+  "crdsDigest": "sha256:4a59dfcc590152fa9781f64e277b905095acc7f757606c04065bcfec95ae6e10",
+  "generatedDigest": "sha256:2effc738502138bbba8814a7c942ddc0169991db6cd61f95943c13fc727fa1b5",
+  "updatedAt": "2027-01-01T14:48:14.176Z"
 }

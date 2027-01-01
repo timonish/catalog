@@ -5,13 +5,13 @@ A [Timoni](https://timoni.sh) module for deploying [Fluent Operator](https://git
 ## Version
 
 <!-- versions:start -->
-Latest module version is `3.12.0-0`, packaging the upstream release
-[v3.12.0](https://github.com/fluent/fluent-operator/releases/tag/v3.12.0)
+Latest module version is `3.13.0-0`, packaging the upstream release
+[v3.13.0](https://github.com/fluent/fluent-operator/releases/tag/v3.13.0)
 with the following container images:
 
 | Image | Tag | Digest |
 |---|---|---|
-| `ghcr.io/fluent/fluent-operator/fluent-operator` | v3.12.0 | `sha256:06807e04ddabf232f9e622498b986a25efe11412673f0cf6a9dee18b61591f1c` |
+| `ghcr.io/fluent/fluent-operator/fluent-operator` | v3.13.0 | `sha256:350a81d97e739190d621a9ac865d869f661e7d6d738a6ebd686629df7bf33585` |
 <!-- versions:end -->
 
 ## Prerequisites

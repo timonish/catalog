@@ -6,7 +6,7 @@ package main
 values: {
 	image: {
 		repository: *"ghcr.io/fluent/fluent-operator/fluent-operator" | string
-		tag:        *"v3.12.0" | string
-		digest:     *"sha256:06807e04ddabf232f9e622498b986a25efe11412673f0cf6a9dee18b61591f1c" | string
+		tag:        *"v3.13.0" | string
+		digest:     *"sha256:350a81d97e739190d621a9ac865d869f661e7d6d738a6ebd686629df7bf33585" | string
 	}
 }
