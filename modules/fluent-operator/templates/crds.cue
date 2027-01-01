@@ -609,7 +609,7 @@ customresourcedefinition: "clusterfilters.fluentbit.fluent.io": {
 													properties: {
 														key: {
 															description: """
-																The key to select from the ConfigMap's Data field.
+																key is the key to select from the ConfigMap's Data field.
 																Keys in the BinaryData field are not currently propagated to container env vars.
 																"""
 															type: "string"
@@ -617,7 +617,7 @@ customresourcedefinition: "clusterfilters.fluentbit.fluent.io": {
 														name: {
 															default: ""
 															description: """
-																Name of the referent.
+																name of the referent.
 																This field is effectively required, but due to backwards compatibility is
 																allowed to be empty. Instances of this type with an empty value here are
 																almost certainly wrong.
@@ -626,7 +626,7 @@ customresourcedefinition: "clusterfilters.fluentbit.fluent.io": {
 															type: "string"
 														}
 														optional: {
-															description: "Specify whether the ConfigMap or its key must be defined"
+															description: "optional specifies whether the ConfigMap or its key must be defined"
 															type:        "boolean"
 														}
 													}
@@ -3010,6 +3010,74 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 										pattern:     #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
 										type:        "string"
 									}
+									httpServer: {
+										description: "Listener settings shared by the HTTP-based inputs, such as the number of listener threads."
+										properties: {
+											http1MaxHeaderSize: {
+												description: """
+													Maximum size of the request line and headers of an HTTP/1 request, e.g. 64KiB, defaults to 32KiB.
+													Set it to 0 to use the default. K, KB and KiB all mean 1024 bytes. Requests whose headers reach the limit,
+													for example because of large tokens, are dropped without a response. Requires Fluent Bit 5.2 or later.
+													"""
+												pattern: #"^\d+([kKmMgG]([bB]|[iI][bB])?)?$"#
+												type:    "string"
+											}
+											http2: {
+												description: "Accept HTTP/2 requests in addition to HTTP/1.1, defaults to true."
+												type:        "boolean"
+											}
+											idleTimeout: {
+												description: """
+													Time after which an idle connection is closed, e.g. 10s or 1m, defaults to 10s.
+													Set it to 0 to keep idle connections open. Requires Fluent Bit 5.0.6 or later.
+													"""
+												pattern: #"^\d+(s|m|h|d)?$"#
+												type:    "string"
+											}
+											ingressQueueByteLimit: {
+												description: """
+													Maximum size of the requests waiting in the ingress queue when workers is greater than 1, e.g. 512M, defaults to 256M.
+													Set it to 0 for no limit. Requires Fluent Bit 5.0.3 or later.
+													"""
+												pattern: #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+												type:    "string"
+											}
+											ingressQueueEventLimit: {
+												description: """
+													Maximum number of requests waiting in the ingress queue when workers is greater than 1, defaults to 8192.
+													Set it to 0 for no limit. Requires Fluent Bit 5.0.3 or later.
+													"""
+												format:  "int32"
+												minimum: 0
+												type:    "integer"
+											}
+											maxConnections: {
+												description: "Maximum number of concurrent connections, defaults to 0, which means no limit."
+												format:      "int32"
+												minimum:     0
+												type:        "integer"
+											}
+											maxDecodedBodySize: {
+												description: """
+													Maximum size of a request body after decompression, e.g. 200M. Defaults to 100M,
+													except for the opentelemetry input, where it defaults to the request size limit of the input.
+													Set it to 0 to use 100M on any input. Requires Fluent Bit 5.2 or later.
+													"""
+												pattern: #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+												type:    "string"
+											}
+											workers: {
+												description: """
+													Number of listener threads, defaults to 1. With more than 1, the threads share the port
+													and pass the requests to the input through the ingress queue.
+													"""
+												format:  "int32"
+												minimum: 1
+												type:    "integer"
+											}
+										}
+										type: "object"
+									}
 									listen: {
 										description: "The address to listen on,default 0.0.0.0"
 										type:        "string"
@@ -3076,13 +3144,13 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -3091,7 +3159,7 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -3160,6 +3228,8 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 										description: """
 											Limit of memory the input can use for records that are not flushed yet, e.g. 50M.
 											When the limit is reached, the input stops polling Kafka until the records are flushed.
+											If it stops for longer than the consumer's max.poll.interval.ms, 5 minutes by default, the consumer leaves the group
+											and the group rebalances, so raise rdkafka.max.poll.interval.ms if the outputs can fall behind for longer.
 											Only applies to memory buffering.
 											"""
 										pattern: #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
@@ -3169,6 +3239,7 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 										description: """
 											Pause the input, so it stops polling Kafka, when the number of chunks loaded in memory reaches
 											storage.max_chunks_up of the service. Only applies to filesystem buffering, defaults to off.
+											A pause longer than max.poll.interval.ms makes the consumer leave the group, see memBufLimit.
 											"""
 										enum: [
 											"on",
@@ -3206,13 +3277,13 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 													description: "Selects a key of a secret in the pod's namespace"
 													properties: {
 														key: {
-															description: "The key of the secret to select from.  Must be a valid secret key."
+															description: "key is the key of the secret to select from.  Must be a valid secret key."
 															type:        "string"
 														}
 														name: {
 															default: ""
 															description: """
-																Name of the referent.
+																name of the referent.
 																This field is effectively required, but due to backwards compatibility is
 																allowed to be empty. Instances of this type with an empty value here are
 																almost certainly wrong.
@@ -3221,7 +3292,7 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 															type: "string"
 														}
 														optional: {
-															description: "Specify whether the Secret or its key must be defined"
+															description: "optional specifies whether the Secret or its key must be defined"
 															type:        "boolean"
 														}
 													}
@@ -3268,6 +3339,30 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 									"brokers",
 									"topics",
 								]
+								type: "object"
+							}
+							kmsg: {
+								description: "Kmsg defines the Kernel Logs (kmsg) input plugin configuration"
+								properties: {
+									prioLevel: {
+										description: """
+											PrioLevel drops kernel messages with a priority higher than this value (0 emerg to 7 debug).
+											The default of 8 keeps every message.
+											"""
+										format:  "int32"
+										maximum: 8
+										minimum: 0
+										type:    "integer"
+									}
+									tag: {
+										description: "Tag name associated to all records coming from this plugin."
+										type:        "string"
+									}
+									threaded: {
+										description: "Threaded mechanism allows input plugin to run in a separate thread which helps to desaturate the main pipeline."
+										type:        "boolean"
+									}
+								}
 								type: "object"
 							}
 							kubernetesEvents: {
@@ -3456,6 +3551,74 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 										pattern:     #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
 										type:        "string"
 									}
+									httpServer: {
+										description: "Listener settings shared by the HTTP-based inputs, such as the number of listener threads."
+										properties: {
+											http1MaxHeaderSize: {
+												description: """
+													Maximum size of the request line and headers of an HTTP/1 request, e.g. 64KiB, defaults to 32KiB.
+													Set it to 0 to use the default. K, KB and KiB all mean 1024 bytes. Requests whose headers reach the limit,
+													for example because of large tokens, are dropped without a response. Requires Fluent Bit 5.2 or later.
+													"""
+												pattern: #"^\d+([kKmMgG]([bB]|[iI][bB])?)?$"#
+												type:    "string"
+											}
+											http2: {
+												description: "Accept HTTP/2 requests in addition to HTTP/1.1, defaults to true."
+												type:        "boolean"
+											}
+											idleTimeout: {
+												description: """
+													Time after which an idle connection is closed, e.g. 10s or 1m, defaults to 10s.
+													Set it to 0 to keep idle connections open. Requires Fluent Bit 5.0.6 or later.
+													"""
+												pattern: #"^\d+(s|m|h|d)?$"#
+												type:    "string"
+											}
+											ingressQueueByteLimit: {
+												description: """
+													Maximum size of the requests waiting in the ingress queue when workers is greater than 1, e.g. 512M, defaults to 256M.
+													Set it to 0 for no limit. Requires Fluent Bit 5.0.3 or later.
+													"""
+												pattern: #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+												type:    "string"
+											}
+											ingressQueueEventLimit: {
+												description: """
+													Maximum number of requests waiting in the ingress queue when workers is greater than 1, defaults to 8192.
+													Set it to 0 for no limit. Requires Fluent Bit 5.0.3 or later.
+													"""
+												format:  "int32"
+												minimum: 0
+												type:    "integer"
+											}
+											maxConnections: {
+												description: "Maximum number of concurrent connections, defaults to 0, which means no limit."
+												format:      "int32"
+												minimum:     0
+												type:        "integer"
+											}
+											maxDecodedBodySize: {
+												description: """
+													Maximum size of a request body after decompression, e.g. 200M. Defaults to 100M,
+													except for the opentelemetry input, where it defaults to the request size limit of the input.
+													Set it to 0 to use 100M on any input. Requires Fluent Bit 5.2 or later.
+													"""
+												pattern: #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+												type:    "string"
+											}
+											workers: {
+												description: """
+													Number of listener threads, defaults to 1. With more than 1, the threads share the port
+													and pass the requests to the input through the ingress queue.
+													"""
+												format:  "int32"
+												minimum: 1
+												type:    "integer"
+											}
+										}
+										type: "object"
+									}
 									listen: {
 										description: "The address to listen on,default 0.0.0.0"
 										type:        "string"
@@ -3508,6 +3671,74 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 										description: "Maximum size of a remote write request, defaults to 4M."
 										pattern:     #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
 										type:        "string"
+									}
+									httpServer: {
+										description: "Listener settings shared by the HTTP-based inputs, such as the number of listener threads."
+										properties: {
+											http1MaxHeaderSize: {
+												description: """
+													Maximum size of the request line and headers of an HTTP/1 request, e.g. 64KiB, defaults to 32KiB.
+													Set it to 0 to use the default. K, KB and KiB all mean 1024 bytes. Requests whose headers reach the limit,
+													for example because of large tokens, are dropped without a response. Requires Fluent Bit 5.2 or later.
+													"""
+												pattern: #"^\d+([kKmMgG]([bB]|[iI][bB])?)?$"#
+												type:    "string"
+											}
+											http2: {
+												description: "Accept HTTP/2 requests in addition to HTTP/1.1, defaults to true."
+												type:        "boolean"
+											}
+											idleTimeout: {
+												description: """
+													Time after which an idle connection is closed, e.g. 10s or 1m, defaults to 10s.
+													Set it to 0 to keep idle connections open. Requires Fluent Bit 5.0.6 or later.
+													"""
+												pattern: #"^\d+(s|m|h|d)?$"#
+												type:    "string"
+											}
+											ingressQueueByteLimit: {
+												description: """
+													Maximum size of the requests waiting in the ingress queue when workers is greater than 1, e.g. 512M, defaults to 256M.
+													Set it to 0 for no limit. Requires Fluent Bit 5.0.3 or later.
+													"""
+												pattern: #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+												type:    "string"
+											}
+											ingressQueueEventLimit: {
+												description: """
+													Maximum number of requests waiting in the ingress queue when workers is greater than 1, defaults to 8192.
+													Set it to 0 for no limit. Requires Fluent Bit 5.0.3 or later.
+													"""
+												format:  "int32"
+												minimum: 0
+												type:    "integer"
+											}
+											maxConnections: {
+												description: "Maximum number of concurrent connections, defaults to 0, which means no limit."
+												format:      "int32"
+												minimum:     0
+												type:        "integer"
+											}
+											maxDecodedBodySize: {
+												description: """
+													Maximum size of a request body after decompression, e.g. 200M. Defaults to 100M,
+													except for the opentelemetry input, where it defaults to the request size limit of the input.
+													Set it to 0 to use 100M on any input. Requires Fluent Bit 5.2 or later.
+													"""
+												pattern: #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+												type:    "string"
+											}
+											workers: {
+												description: """
+													Number of listener threads, defaults to 1. With more than 1, the threads share the port
+													and pass the requests to the input through the ingress queue.
+													"""
+												format:  "int32"
+												minimum: 1
+												type:    "integer"
+											}
+										}
+										type: "object"
 									}
 									listen: {
 										description: "The address to listen on, defaults to 0.0.0.0."
@@ -3583,13 +3814,13 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -3598,7 +3829,7 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -3784,13 +4015,13 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -3799,7 +4030,7 @@ customresourcedefinition: "clusterinputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -4408,13 +4639,13 @@ customresourcedefinition: "clusterinputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -4423,7 +4654,7 @@ customresourcedefinition: "clusterinputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -4443,13 +4674,13 @@ customresourcedefinition: "clusterinputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -4458,7 +4689,7 @@ customresourcedefinition: "clusterinputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -4545,13 +4776,13 @@ customresourcedefinition: "clusterinputs.fluentd.fluent.io": {
 																description: "Selects a key of a secret in the pod's namespace"
 																properties: {
 																	key: {
-																		description: "The key of the secret to select from.  Must be a valid secret key."
+																		description: "key is the key of the secret to select from.  Must be a valid secret key."
 																		type:        "string"
 																	}
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -4560,7 +4791,7 @@ customresourcedefinition: "clusterinputs.fluentd.fluent.io": {
 																		type: "string"
 																	}
 																	optional: {
-																		description: "Specify whether the Secret or its key must be defined"
+																		description: "optional specifies whether the Secret or its key must be defined"
 																		type:        "boolean"
 																	}
 																}
@@ -4580,13 +4811,13 @@ customresourcedefinition: "clusterinputs.fluentd.fluent.io": {
 																description: "Selects a key of a secret in the pod's namespace"
 																properties: {
 																	key: {
-																		description: "The key of the secret to select from.  Must be a valid secret key."
+																		description: "key is the key of the secret to select from.  Must be a valid secret key."
 																		type:        "string"
 																	}
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -4595,7 +4826,7 @@ customresourcedefinition: "clusterinputs.fluentd.fluent.io": {
 																		type: "string"
 																	}
 																	optional: {
-																		description: "Specify whether the Secret or its key must be defined"
+																		description: "optional specifies whether the Secret or its key must be defined"
 																		type:        "boolean"
 																	}
 																}
@@ -5621,13 +5852,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -5636,7 +5867,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -5690,13 +5921,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -5705,7 +5936,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -5746,6 +5977,403 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 								]
 								type: "object"
 							}
+							azureKusto: {
+								description: "AzureKusto defines AzureKusto Output Configuration"
+								properties: {
+									authType: {
+										description: """
+											Authentication method, defaults to service_principal.
+											service_principal requires tenantID, clientID and clientSecret.
+											managed_identity requires clientID, set to system for a system-assigned identity or to the client ID of a user-assigned identity.
+											workload_identity requires tenantID and clientID, and reads the federated token from workloadIdentityTokenFile.
+											"""
+										enum: [
+											"service_principal",
+											"managed_identity",
+											"workload_identity",
+										]
+										type: "string"
+									}
+									azureKustoBufferKey: {
+										description: """
+											Name of the subdirectory of bufferDir that holds the buffer files of this output, defaults to key.
+											Set a different value on each azureKusto output with buffering enabled.
+											"""
+										type: "string"
+									}
+									blobUriLength: {
+										description: "Length of the random string in the names of the blobs created when unifyTag is enabled, defaults to 64."
+										format:      "int32"
+										minimum:     1
+										type:        "integer"
+									}
+									bufferDir: {
+										description: """
+											Directory of the buffer files, defaults to /tmp/fluent-bit/azure-kusto/.
+											To keep the files across pod restarts, mount a volume through the volumes and volumesMounts of the FluentBit resource and point bufferDir to it.
+											"""
+										type: "string"
+									}
+									bufferFileDeleteEarly: {
+										description: "Delete a buffer file as soon as its blob is uploaded, before its ingestion is queued, defaults to false."
+										type:        "boolean"
+									}
+									bufferingEnabled: {
+										description: """
+											Buffer the records in files under bufferDir and ingest a file when it reaches uploadFileSize or is older than uploadTimeout,
+											defaults to false.
+											"""
+										type: "boolean"
+									}
+									clientID: {
+										description: "Client ID of the Microsoft Entra application or of the managed identity."
+										minLength:   1
+										type:        "string"
+									}
+									clientSecret: {
+										description: "Client secret of the Microsoft Entra application, used by service_principal."
+										properties: valueFrom: {
+											description: "ValueSource defines how to find a value's key."
+											properties: secretKeyRef: {
+												description: "Selects a key of a secret in the pod's namespace"
+												properties: {
+													key: {
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
+														type:        "string"
+													}
+													name: {
+														default: ""
+														description: """
+															name of the referent.
+															This field is effectively required, but due to backwards compatibility is
+															allowed to be empty. Instances of this type with an empty value here are
+															almost certainly wrong.
+															More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+															"""
+														type: "string"
+													}
+													optional: {
+														description: "optional specifies whether the Secret or its key must be defined"
+														type:        "boolean"
+													}
+												}
+												required:                ["key"]
+												type:                    "object"
+												"x-kubernetes-map-type": "atomic"
+											}
+											type: "object"
+										}
+										type: "object"
+									}
+									compressionEnabled: {
+										description: "Gzip the payload sent to the cluster, defaults to true."
+										type:        "boolean"
+									}
+									databaseName: {
+										description: "Name of the database."
+										minLength:   1
+										type:        "string"
+									}
+									deleteOnMaxUploadError: {
+										description: "Delete a buffer file that is given up after schedulerMaxRetries instead of keeping it on disk, defaults to false."
+										type:        "boolean"
+									}
+									includeTagKey: {
+										description: "Add the tag of the record to the ingested JSON under tagKey, defaults to true."
+										type:        "boolean"
+									}
+									includeTimeKey: {
+										description: "Add the timestamp of the record to the ingested JSON under timeKey, defaults to true."
+										type:        "boolean"
+									}
+									ingestionEndpoint: {
+										description: "Ingestion endpoint of the cluster, e.g. https://ingest-mycluster.eastus.kusto.windows.net."
+										pattern:     #"^https://\S+$"#
+										type:        "string"
+									}
+									ingestionEndpointConnectTimeout: {
+										description: "Timeout for connecting to the ingestion endpoint and the storage resources, e.g. 60 or 1m, defaults to 60 seconds."
+										pattern:     #"^\d+(s|m|h|d)?$"#
+										type:        "string"
+									}
+									ingestionMappingReference: {
+										description: "Name of a JSON ingestion mapping of the table that maps the ingested JSON to the table columns."
+										type:        "string"
+									}
+									ingestionResourcesRefreshInterval: {
+										description: "Interval for refreshing the ingestion resources of the cluster, e.g. 3600 or 1h, defaults to 3600 seconds."
+										pattern:     #"^\d+(s|m|h|d)?$"#
+										type:        "string"
+									}
+									ioTimeout: {
+										description: "I/O timeout of the requests to Azure when buffering is enabled, e.g. 60s, defaults to 60s."
+										pattern:     #"^\d+(s|m|h|d)?$"#
+										type:        "string"
+									}
+									logKey: {
+										description: "Key that holds the record in the ingested JSON, defaults to log."
+										type:        "string"
+									}
+									networking: {
+										description: "Include fluentbit networking options for this output-plugin"
+										properties: {
+											DNSMode: {
+												description: "Select the primary DNS connection type (TCP or UDP)."
+												enum: [
+													"TCP",
+													"UDP",
+												]
+												type: "string"
+											}
+											DNSPreferIPv4: {
+												description: "Prioritize IPv4 DNS results when trying to establish a connection."
+												type:        "boolean"
+											}
+											DNSPreferIPv6: {
+												description: "Prioritize IPv6 DNS results when trying to establish a connection."
+												type:        "boolean"
+											}
+											DNSResolver: {
+												description: "Select the primary DNS resolver type (LEGACY or ASYNC)."
+												enum: [
+													"LEGACY",
+													"ASYNC",
+												]
+												type: "string"
+											}
+											connectTimeout: {
+												description: "Set maximum time expressed in seconds to wait for a TCP connection to be established, this include the TLS handshake time."
+												format:      "int32"
+												type:        "integer"
+											}
+											connectTimeoutLogError: {
+												description: "On connection timeout, specify if it should log an error. When disabled, the timeout is logged as a debug message."
+												type:        "boolean"
+											}
+											ioTimeout: {
+												description: "Set maximum time a connection can stay idle while assigned."
+												format:      "int32"
+												type:        "integer"
+											}
+											keepalive: {
+												description: "Enable or disable connection keepalive support. Accepts string enum values: on / off."
+												enum: [
+													"on",
+													"off",
+												]
+												type: "string"
+											}
+											keepaliveIdleTimeout: {
+												description: "Set maximum time expressed in seconds for an idle keepalive connection."
+												format:      "int32"
+												type:        "integer"
+											}
+											keepaliveMaxRecycle: {
+												description: "Set maximum number of times a keepalive connection can be used before it is retired."
+												format:      "int32"
+												type:        "integer"
+											}
+											maxWorkerConnections: {
+												description: "Set maximum number of TCP connections that can be established per worker."
+												format:      "int32"
+												type:        "integer"
+											}
+											proxyEnvIgnore: {
+												description: "Ignore the environment variables HTTP_PROXY, HTTPS_PROXY and NO_PROXY when set."
+												type:        "boolean"
+											}
+											sourceAddress: {
+												description: "Specify network address to bind for data traffic."
+												type:        "string"
+											}
+											tcpKeepalive: {
+												description: "Enable or disable Keepalive support. Accepts string enum values: on / off."
+												enum: [
+													"on",
+													"off",
+												]
+												type: "string"
+											}
+											tcpKeepaliveInterval: {
+												description: "Interval between TCP keepalive probes when no response is received on a keepidle probe."
+												format:      "int32"
+												type:        "integer"
+											}
+											tcpKeepaliveProbes: {
+												description: "Number of unacknowledged probes to consider a connection dead."
+												format:      "int32"
+												type:        "integer"
+											}
+											tcpKeepaliveTime: {
+												description: "Interval between the last data packet sent and the first TCP keepalive probe."
+												format:      "int32"
+												type:        "integer"
+											}
+										}
+										type: "object"
+									}
+									schedulerMaxRetries: {
+										description: "Number of failed attempts to ingest a buffer file after which it is given up, see deleteOnMaxUploadError, defaults to 3."
+										format:      "int32"
+										minimum:     1
+										type:        "integer"
+									}
+									storeDirLimitSize: {
+										description: "Maximum size of the buffer directory, defaults to 8G."
+										pattern:     #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+										type:        "string"
+									}
+									tableName: {
+										description: "Name of the table the records are ingested into."
+										minLength:   1
+										type:        "string"
+									}
+									tagKey: {
+										description: "Key that holds the tag when includeTagKey is enabled, defaults to tag."
+										type:        "string"
+									}
+									tenantID: {
+										description: "Microsoft Entra tenant ID of the application."
+										minLength:   1
+										type:        "string"
+									}
+									timeKey: {
+										description: "Key that holds the timestamp when includeTimeKey is enabled, defaults to timestamp."
+										type:        "string"
+									}
+									tls: {
+										description: "TLS settings of the connections to Azure. TLS is always enabled for this output."
+										properties: {
+											caFile: {
+												description: "Absolute path to CA certificate file"
+												type:        "string"
+											}
+											caPath: {
+												description: "Absolute path to scan for certificate files"
+												type:        "string"
+											}
+											crtFile: {
+												description: "Absolute path to Certificate file"
+												type:        "string"
+											}
+											debug: {
+												description: """
+													Set TLS debug verbosity level.
+													It accept the following values: 0 (No debug), 1 (Error), 2 (State change), 3 (Informational) and 4 Verbose
+													"""
+												enum: [
+													0,
+													1,
+													2,
+													3,
+													4,
+												]
+												format: "int32"
+												type:   "integer"
+											}
+											keyFile: {
+												description: "Absolute path to private Key file"
+												type:        "string"
+											}
+											keyPassword: {
+												description: "Optional password for tls.key_file file"
+												properties: valueFrom: {
+													description: "ValueSource defines how to find a value's key."
+													properties: secretKeyRef: {
+														description: "Selects a key of a secret in the pod's namespace"
+														properties: {
+															key: {
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
+																type:        "string"
+															}
+															name: {
+																default: ""
+																description: """
+																	name of the referent.
+																	This field is effectively required, but due to backwards compatibility is
+																	allowed to be empty. Instances of this type with an empty value here are
+																	almost certainly wrong.
+																	More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+																	"""
+																type: "string"
+															}
+															optional: {
+																description: "optional specifies whether the Secret or its key must be defined"
+																type:        "boolean"
+															}
+														}
+														required:                ["key"]
+														type:                    "object"
+														"x-kubernetes-map-type": "atomic"
+													}
+													type: "object"
+												}
+												type: "object"
+											}
+											verify: {
+												description: "Force certificate validation"
+												type:        "boolean"
+											}
+											vhost: {
+												description: "Hostname to be used for TLS SNI extension"
+												type:        "string"
+											}
+										}
+										type: "object"
+									}
+									totalLimitSize: {
+										description: "Limit of disk space the chunks of this output can use when filesystem storage is enabled, e.g. 5G."
+										pattern:     #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+										type:        "string"
+									}
+									unifyTag: {
+										description: """
+											Buffer the records of all tags in a single file instead of one file per tag, defaults to true.
+											When enabled, the blobs are named with a random string of blobUriLength characters instead of the encoded tag.
+											"""
+										type: "boolean"
+									}
+									uploadFileSize: {
+										description: "Size at which a buffer file is ingested, from 1M to 4G, defaults to 200M."
+										pattern:     #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+										type:        "string"
+									}
+									uploadTimeout: {
+										description: "Ingest a buffer file once it is older than this, even if it hasn't reached uploadFileSize, e.g. 30m, defaults to 30m."
+										pattern:     #"^\d+(s|m|h|d)?$"#
+										type:        "string"
+									}
+									workers: {
+										description: "Number of dedicated threads for this output, defaults to 0, so the records are flushed in the main thread."
+										format:      "int32"
+										minimum:     0
+										type:        "integer"
+									}
+									workloadIdentityTokenFile: {
+										description: """
+											Path of the federated token used by workload_identity,
+											defaults to /var/run/secrets/azure/tokens/azure-identity-token where the Azure Workload Identity webhook mounts it.
+											"""
+										type: "string"
+									}
+								}
+								required: [
+									"databaseName",
+									"ingestionEndpoint",
+									"tableName",
+								]
+								type: "object"
+								"x-kubernetes-validations": [{
+									message: "tenantID, clientID and clientSecret are required when authType is service_principal"
+									rule:    "(has(self.authType) && self.authType != 'service_principal') || (has(self.tenantID) && has(self.clientID) && has(self.clientSecret))"
+								}, {
+									message: "clientID is required when authType is managed_identity, set it to system for a system-assigned identity"
+									rule:    "!has(self.authType) || self.authType != 'managed_identity' || has(self.clientID)"
+								}, {
+									message: "tenantID and clientID are required when authType is workload_identity"
+									rule:    "!has(self.authType) || self.authType != 'workload_identity' || (has(self.tenantID) && has(self.clientID))"
+								}]
+							}
 							azureLogAnalytics: {
 								description: "AzureLogAnalytics defines AzureLogAnalytics Output Configuration"
 								properties: {
@@ -5757,13 +6385,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -5772,7 +6400,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -5800,13 +6428,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -5815,7 +6443,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -5857,13 +6485,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -5872,7 +6500,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -6050,13 +6678,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -6065,7 +6693,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -6149,13 +6777,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -6164,7 +6792,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -6215,13 +6843,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -6230,7 +6858,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -6274,13 +6902,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -6289,7 +6917,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -6309,13 +6937,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -6324,7 +6952,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -6563,13 +7191,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -6578,7 +7206,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -6867,13 +7495,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -6882,7 +7510,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -6978,13 +7606,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -6993,7 +7621,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -7028,13 +7656,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -7043,7 +7671,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -7250,13 +7878,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -7265,7 +7893,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -7360,13 +7988,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -7375,7 +8003,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -7395,13 +8023,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -7410,7 +8038,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -7597,13 +8225,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -7612,7 +8240,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -7678,13 +8306,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -7693,7 +8321,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -7713,13 +8341,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -7728,7 +8356,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -7748,13 +8376,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -7763,7 +8391,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -7943,13 +8571,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -7958,7 +8586,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -8043,13 +8671,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 													description: "Selects a key of a secret in the pod's namespace"
 													properties: {
 														key: {
-															description: "The key of the secret to select from.  Must be a valid secret key."
+															description: "key is the key of the secret to select from.  Must be a valid secret key."
 															type:        "string"
 														}
 														name: {
 															default: ""
 															description: """
-																Name of the referent.
+																name of the referent.
 																This field is effectively required, but due to backwards compatibility is
 																allowed to be empty. Instances of this type with an empty value here are
 																almost certainly wrong.
@@ -8058,7 +8686,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 															type: "string"
 														}
 														optional: {
-															description: "Specify whether the Secret or its key must be defined"
+															description: "optional specifies whether the Secret or its key must be defined"
 															type:        "boolean"
 														}
 													}
@@ -8198,13 +8826,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -8213,7 +8841,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -8248,13 +8876,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -8263,7 +8891,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -8283,13 +8911,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -8298,7 +8926,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -8481,13 +9109,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -8496,7 +9124,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -8557,13 +9185,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -8572,7 +9200,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -8691,13 +9319,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -8706,7 +9334,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -8726,13 +9354,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -8741,7 +9369,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -8980,13 +9608,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -8995,7 +9623,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -9077,13 +9705,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -9092,7 +9720,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -9112,13 +9740,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -9127,7 +9755,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -9313,13 +9941,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -9328,7 +9956,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -9418,13 +10046,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -9433,7 +10061,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -9453,13 +10081,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -9468,7 +10096,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -9635,13 +10263,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -9650,7 +10278,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -9950,13 +10578,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -9965,7 +10593,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -10084,13 +10712,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -10099,7 +10727,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -10119,13 +10747,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -10134,7 +10762,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -10266,13 +10894,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -10281,7 +10909,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -10335,13 +10963,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -10350,7 +10978,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -10457,13 +11085,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -10472,7 +11100,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -10492,13 +11120,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -10507,7 +11135,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -10774,13 +11402,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -10789,7 +11417,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -11007,13 +11635,13 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -11022,7 +11650,7 @@ customresourcedefinition: "clusteroutputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -11356,13 +11984,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -11371,7 +11999,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -11391,13 +12019,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -11406,7 +12034,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -11509,13 +12137,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -11524,7 +12152,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -11660,13 +12288,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -11675,7 +12303,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -11695,13 +12323,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -11710,7 +12338,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -11733,13 +12361,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -11748,7 +12376,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -11817,13 +12445,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -11832,7 +12460,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -11905,13 +12533,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -11920,7 +12548,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -11967,13 +12595,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -11982,7 +12610,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -12002,13 +12630,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -12017,7 +12645,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -12040,13 +12668,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -12055,7 +12683,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -12136,13 +12764,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -12151,7 +12779,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -12224,13 +12852,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -12239,7 +12867,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -12433,13 +13061,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -12448,7 +13076,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -12468,13 +13096,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -12483,7 +13111,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -12539,13 +13167,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																	description: "Selects a key of a secret in the pod's namespace"
 																	properties: {
 																		key: {
-																			description: "The key of the secret to select from.  Must be a valid secret key."
+																			description: "key is the key of the secret to select from.  Must be a valid secret key."
 																			type:        "string"
 																		}
 																		name: {
 																			default: ""
 																			description: """
-																				Name of the referent.
+																				name of the referent.
 																				This field is effectively required, but due to backwards compatibility is
 																				allowed to be empty. Instances of this type with an empty value here are
 																				almost certainly wrong.
@@ -12554,7 +13182,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																			type: "string"
 																		}
 																		optional: {
-																			description: "Specify whether the Secret or its key must be defined"
+																			description: "optional specifies whether the Secret or its key must be defined"
 																			type:        "boolean"
 																		}
 																	}
@@ -12590,13 +13218,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																	description: "Selects a key of a secret in the pod's namespace"
 																	properties: {
 																		key: {
-																			description: "The key of the secret to select from.  Must be a valid secret key."
+																			description: "key is the key of the secret to select from.  Must be a valid secret key."
 																			type:        "string"
 																		}
 																		name: {
 																			default: ""
 																			description: """
-																				Name of the referent.
+																				name of the referent.
 																				This field is effectively required, but due to backwards compatibility is
 																				allowed to be empty. Instances of this type with an empty value here are
 																				almost certainly wrong.
@@ -12605,7 +13233,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																			type: "string"
 																		}
 																		optional: {
-																			description: "Specify whether the Secret or its key must be defined"
+																			description: "optional specifies whether the Secret or its key must be defined"
 																			type:        "boolean"
 																		}
 																	}
@@ -12692,13 +13320,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -12707,7 +13335,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -12743,13 +13371,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -12758,7 +13386,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -12872,13 +13500,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																description: "Selects a key of a secret in the pod's namespace"
 																properties: {
 																	key: {
-																		description: "The key of the secret to select from.  Must be a valid secret key."
+																		description: "key is the key of the secret to select from.  Must be a valid secret key."
 																		type:        "string"
 																	}
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -12887,7 +13515,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																		type: "string"
 																	}
 																	optional: {
-																		description: "Specify whether the Secret or its key must be defined"
+																		description: "optional specifies whether the Secret or its key must be defined"
 																		type:        "boolean"
 																	}
 																}
@@ -12907,13 +13535,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																description: "Selects a key of a secret in the pod's namespace"
 																properties: {
 																	key: {
-																		description: "The key of the secret to select from.  Must be a valid secret key."
+																		description: "key is the key of the secret to select from.  Must be a valid secret key."
 																		type:        "string"
 																	}
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -12922,7 +13550,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																		type: "string"
 																	}
 																	optional: {
-																		description: "Specify whether the Secret or its key must be defined"
+																		description: "optional specifies whether the Secret or its key must be defined"
 																		type:        "boolean"
 																	}
 																}
@@ -13165,13 +13793,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -13180,7 +13808,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -13200,13 +13828,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -13215,7 +13843,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -13282,13 +13910,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -13297,7 +13925,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -13369,13 +13997,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -13384,7 +14012,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -13495,13 +14123,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -13510,7 +14138,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -13627,13 +14255,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -13642,7 +14270,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -13684,13 +14312,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -13699,7 +14327,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -13723,13 +14351,13 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -13738,7 +14366,7 @@ customresourcedefinition: "clusteroutputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -14077,11 +14705,11 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 								description: "Pod's scheduling constraints."
 								properties: {
 									nodeAffinity: {
-										description: "Describes node affinity scheduling rules for the pod."
+										description: "nodeAffinity describes node affinity scheduling rules for the pod."
 										properties: {
 											preferredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													The scheduler will prefer to schedule pods to nodes that satisfy
+													preferredDuringSchedulingIgnoredDuringExecution specifies that the scheduler will prefer to schedule pods to nodes that satisfy
 													the affinity expressions specified by this field, but it may choose
 													a node that violates one or more of the expressions. The node that is
 													most preferred is the one with the greatest sum of weights, i.e.
@@ -14098,10 +14726,10 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														"""
 													properties: {
 														preference: {
-															description: "A node selector term, associated with the corresponding weight."
+															description: "preference is a node selector term, associated with the corresponding weight."
 															properties: {
 																matchExpressions: {
-																	description: "A list of node selector requirements by node's labels."
+																	description: "matchExpressions is a list of node selector requirements by node's labels."
 																	items: {
 																		description: """
 																			A node selector requirement is a selector that contains values, a key, and an operator
@@ -14109,19 +14737,19 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																			"""
 																		properties: {
 																			key: {
-																				description: "The label key that the selector applies to."
+																				description: "key is the label key that the selector applies to."
 																				type:        "string"
 																			}
 																			operator: {
 																				description: """
-																					Represents a key's relationship to a set of values.
+																					operator represents a key's relationship to a set of values.
 																					Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																					"""
 																				type: "string"
 																			}
 																			values: {
 																				description: """
-																					An array of string values. If the operator is In or NotIn,
+																					values is an array of string values. If the operator is In or NotIn,
 																					the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																					the values array must be empty. If the operator is Gt or Lt, the values
 																					array must have a single element, which will be interpreted as an integer.
@@ -14142,7 +14770,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																	"x-kubernetes-list-type": "atomic"
 																}
 																matchFields: {
-																	description: "A list of node selector requirements by node's fields."
+																	description: "matchFields is a list of node selector requirements by node's fields."
 																	items: {
 																		description: """
 																			A node selector requirement is a selector that contains values, a key, and an operator
@@ -14150,19 +14778,19 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																			"""
 																		properties: {
 																			key: {
-																				description: "The label key that the selector applies to."
+																				description: "key is the label key that the selector applies to."
 																				type:        "string"
 																			}
 																			operator: {
 																				description: """
-																					Represents a key's relationship to a set of values.
+																					operator represents a key's relationship to a set of values.
 																					Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																					"""
 																				type: "string"
 																			}
 																			values: {
 																				description: """
-																					An array of string values. If the operator is In or NotIn,
+																					values is an array of string values. If the operator is In or NotIn,
 																					the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																					the values array must be empty. If the operator is Gt or Lt, the values
 																					array must have a single element, which will be interpreted as an integer.
@@ -14187,7 +14815,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 															"x-kubernetes-map-type": "atomic"
 														}
 														weight: {
-															description: "Weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100."
+															description: "weight is the weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100."
 															format:      "int32"
 															type:        "integer"
 														}
@@ -14203,14 +14831,17 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											}
 											requiredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													If the affinity requirements specified by this field are not met at
+													requiredDuringSchedulingIgnoredDuringExecution specifies that if the affinity requirements specified by this field are not met at
 													scheduling time, the pod will not be scheduled onto the node.
 													If the affinity requirements specified by this field cease to be met
 													at some point during pod execution (e.g. due to an update), the system
 													may or may not try to eventually evict the pod from its node.
 													"""
 												properties: nodeSelectorTerms: {
-													description: "Required. A list of node selector terms. The terms are ORed."
+													description: """
+														nodeSelectorTerms is a list of node selector terms. The terms are ORed.
+														Required. A list of node selector terms. The terms are ORed.
+														"""
 													items: {
 														description: """
 															A null or empty node selector term matches no objects. The requirements of
@@ -14219,7 +14850,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 															"""
 														properties: {
 															matchExpressions: {
-																description: "A list of node selector requirements by node's labels."
+																description: "matchExpressions is a list of node selector requirements by node's labels."
 																items: {
 																	description: """
 																		A node selector requirement is a selector that contains values, a key, and an operator
@@ -14227,19 +14858,19 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																		"""
 																	properties: {
 																		key: {
-																			description: "The label key that the selector applies to."
+																			description: "key is the label key that the selector applies to."
 																			type:        "string"
 																		}
 																		operator: {
 																			description: """
-																				Represents a key's relationship to a set of values.
+																				operator represents a key's relationship to a set of values.
 																				Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																				"""
 																			type: "string"
 																		}
 																		values: {
 																			description: """
-																				An array of string values. If the operator is In or NotIn,
+																				values is an array of string values. If the operator is In or NotIn,
 																				the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																				the values array must be empty. If the operator is Gt or Lt, the values
 																				array must have a single element, which will be interpreted as an integer.
@@ -14260,7 +14891,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																"x-kubernetes-list-type": "atomic"
 															}
 															matchFields: {
-																description: "A list of node selector requirements by node's fields."
+																description: "matchFields is a list of node selector requirements by node's fields."
 																items: {
 																	description: """
 																		A node selector requirement is a selector that contains values, a key, and an operator
@@ -14268,19 +14899,19 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																		"""
 																	properties: {
 																		key: {
-																			description: "The label key that the selector applies to."
+																			description: "key is the label key that the selector applies to."
 																			type:        "string"
 																		}
 																		operator: {
 																			description: """
-																				Represents a key's relationship to a set of values.
+																				operator represents a key's relationship to a set of values.
 																				Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																				"""
 																			type: "string"
 																		}
 																		values: {
 																			description: """
-																				An array of string values. If the operator is In or NotIn,
+																				values is an array of string values. If the operator is In or NotIn,
 																				the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																				the values array must be empty. If the operator is Gt or Lt, the values
 																				array must have a single element, which will be interpreted as an integer.
@@ -14315,11 +14946,11 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										type: "object"
 									}
 									podAffinity: {
-										description: "Describes pod affinity scheduling rules (e.g. co-locate this pod in the same node, zone, etc. as some other pod(s))."
+										description: "podAffinity describes pod affinity scheduling rules (e.g. co-locate this pod in the same node, zone, etc. as some other pod(s))."
 										properties: {
 											preferredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													The scheduler will prefer to schedule pods to nodes that satisfy
+													preferredDuringSchedulingIgnoredDuringExecution specifies that the scheduler will prefer to schedule pods to nodes that satisfy
 													the affinity expressions specified by this field, but it may choose
 													a node that violates one or more of the expressions. The node that is
 													most preferred is the one with the greatest sum of weights, i.e.
@@ -14333,11 +14964,11 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													description: "The weights of all of the matched WeightedPodAffinityTerm fields are added per-node to find the most preferred node(s)"
 													properties: {
 														podAffinityTerm: {
-															description: "Required. A pod affinity term, associated with the corresponding weight."
+															description: "podAffinityTerm is a pod affinity term, associated with the corresponding weight. required."
 															properties: {
 																labelSelector: {
 																	description: """
-																		A label query over a set of resources, in this case pods.
+																		labelSelector is a label query over a set of resources, in this case pods.
 																		If it's null, this PodAffinityTerm matches with no Pods.
 																		"""
 																	properties: {
@@ -14396,7 +15027,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																}
 																matchLabelKeys: {
 																	description: """
-																		MatchLabelKeys is a set of pod label keys to select which pods will
+																		matchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -14411,7 +15042,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																}
 																mismatchLabelKeys: {
 																	description: """
-																		MismatchLabelKeys is a set of pod label keys to select which pods will
+																		mismatchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -14426,7 +15057,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																}
 																namespaceSelector: {
 																	description: """
-																		A label query over the set of namespaces that the term applies to.
+																		namespaceSelector is a label query over the set of namespaces that the term applies to.
 																		The term is applied to the union of the namespaces selected by this field
 																		and the ones listed in the namespaces field.
 																		null selector and null or empty namespaces list means "this pod's namespace".
@@ -14499,6 +15130,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																}
 																topologyKey: {
 																	description: """
+																		topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																		This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																		the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																		whose value of the label with key topologyKey matches that of any node on which any of the
@@ -14531,7 +15163,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											}
 											requiredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													If the affinity requirements specified by this field are not met at
+													requiredDuringSchedulingIgnoredDuringExecution specifies that if the affinity requirements specified by this field are not met at
 													scheduling time, the pod will not be scheduled onto the node.
 													If the affinity requirements specified by this field cease to be met
 													at some point during pod execution (e.g. due to a pod label update), the
@@ -14551,7 +15183,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													properties: {
 														labelSelector: {
 															description: """
-																A label query over a set of resources, in this case pods.
+																labelSelector is a label query over a set of resources, in this case pods.
 																If it's null, this PodAffinityTerm matches with no Pods.
 																"""
 															properties: {
@@ -14610,7 +15242,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														}
 														matchLabelKeys: {
 															description: """
-																MatchLabelKeys is a set of pod label keys to select which pods will
+																matchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -14625,7 +15257,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														}
 														mismatchLabelKeys: {
 															description: """
-																MismatchLabelKeys is a set of pod label keys to select which pods will
+																mismatchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -14640,7 +15272,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														}
 														namespaceSelector: {
 															description: """
-																A label query over the set of namespaces that the term applies to.
+																namespaceSelector is a label query over the set of namespaces that the term applies to.
 																The term is applied to the union of the namespaces selected by this field
 																and the ones listed in the namespaces field.
 																null selector and null or empty namespaces list means "this pod's namespace".
@@ -14713,6 +15345,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														}
 														topologyKey: {
 															description: """
+																topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																whose value of the label with key topologyKey matches that of any node on which any of the
@@ -14732,11 +15365,11 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										type: "object"
 									}
 									podAntiAffinity: {
-										description: "Describes pod anti-affinity scheduling rules (e.g. avoid putting this pod in the same node, zone, etc. as some other pod(s))."
+										description: "podAntiAffinity describes pod anti-affinity scheduling rules (e.g. avoid putting this pod in the same node, zone, etc. as some other pod(s))."
 										properties: {
 											preferredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													The scheduler will prefer to schedule pods to nodes that satisfy
+													preferredDuringSchedulingIgnoredDuringExecution specifies that the scheduler will prefer to schedule pods to nodes that satisfy
 													the anti-affinity expressions specified by this field, but it may choose
 													a node that violates one or more of the expressions. The node that is
 													most preferred is the one with the greatest sum of weights, i.e.
@@ -14750,11 +15383,11 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													description: "The weights of all of the matched WeightedPodAffinityTerm fields are added per-node to find the most preferred node(s)"
 													properties: {
 														podAffinityTerm: {
-															description: "Required. A pod affinity term, associated with the corresponding weight."
+															description: "podAffinityTerm is a pod affinity term, associated with the corresponding weight. required."
 															properties: {
 																labelSelector: {
 																	description: """
-																		A label query over a set of resources, in this case pods.
+																		labelSelector is a label query over a set of resources, in this case pods.
 																		If it's null, this PodAffinityTerm matches with no Pods.
 																		"""
 																	properties: {
@@ -14813,7 +15446,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																}
 																matchLabelKeys: {
 																	description: """
-																		MatchLabelKeys is a set of pod label keys to select which pods will
+																		matchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -14828,7 +15461,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																}
 																mismatchLabelKeys: {
 																	description: """
-																		MismatchLabelKeys is a set of pod label keys to select which pods will
+																		mismatchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -14843,7 +15476,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																}
 																namespaceSelector: {
 																	description: """
-																		A label query over the set of namespaces that the term applies to.
+																		namespaceSelector is a label query over the set of namespaces that the term applies to.
 																		The term is applied to the union of the namespaces selected by this field
 																		and the ones listed in the namespaces field.
 																		null selector and null or empty namespaces list means "this pod's namespace".
@@ -14916,6 +15549,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																}
 																topologyKey: {
 																	description: """
+																		topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																		This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																		the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																		whose value of the label with key topologyKey matches that of any node on which any of the
@@ -14948,7 +15582,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											}
 											requiredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													If the anti-affinity requirements specified by this field are not met at
+													requiredDuringSchedulingIgnoredDuringExecution specifies that if the anti-affinity requirements specified by this field are not met at
 													scheduling time, the pod will not be scheduled onto the node.
 													If the anti-affinity requirements specified by this field cease to be met
 													at some point during pod execution (e.g. due to a pod label update), the
@@ -14968,7 +15602,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													properties: {
 														labelSelector: {
 															description: """
-																A label query over a set of resources, in this case pods.
+																labelSelector is a label query over a set of resources, in this case pods.
 																If it's null, this PodAffinityTerm matches with no Pods.
 																"""
 															properties: {
@@ -15027,7 +15661,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														}
 														matchLabelKeys: {
 															description: """
-																MatchLabelKeys is a set of pod label keys to select which pods will
+																matchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -15042,7 +15676,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														}
 														mismatchLabelKeys: {
 															description: """
-																MismatchLabelKeys is a set of pod label keys to select which pods will
+																mismatchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -15057,7 +15691,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														}
 														namespaceSelector: {
 															description: """
-																A label query over the set of namespaces that the term applies to.
+																namespaceSelector is a label query over the set of namespaces that the term applies to.
 																The term is applied to the union of the namespaces selected by this field
 																and the ones listed in the namespaces field.
 																null selector and null or empty namespaces list means "this pod's namespace".
@@ -15130,6 +15764,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														}
 														topologyKey: {
 															description: """
+																topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																whose value of the label with key topologyKey matches that of any node on which any of the
@@ -15195,7 +15830,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									properties: name: {
 										default: ""
 										description: """
-											Name of the referent.
+											name of the referent.
 											This field is effectively required, but due to backwards compatibility is
 											allowed to be empty. Instances of this type with an empty value here are
 											almost certainly wrong.
@@ -15220,19 +15855,19 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									properties: {
 										containerPort: {
 											description: """
-												Number of port to expose on the pod's IP address.
+												containerPort is the number of port to expose on the pod's IP address.
 												This must be a valid port number, 0 < x < 65536.
 												"""
 											format: "int32"
 											type:   "integer"
 										}
 										hostIP: {
-											description: "What host IP to bind the external port to."
+											description: "hostIP is the host IP to bind the external port to."
 											type:        "string"
 										}
 										hostPort: {
 											description: """
-												Number of port to expose on the host.
+												hostPort is the number of port to expose on the host.
 												If specified, this must be a valid port number, 0 < x < 65536.
 												If HostNetwork is specified, this must match ContainerPort.
 												Most containers do not need this.
@@ -15242,7 +15877,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										}
 										name: {
 											description: """
-												If specified, this must be an IANA_SVC_NAME and unique within the pod. Each
+												name is the name of the port. If specified, this must be an IANA_SVC_NAME and unique within the pod. Each
 												named port in a pod must have a unique name. Name for the port that can be
 												referred to by services.
 												"""
@@ -15251,7 +15886,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										protocol: {
 											default: "TCP"
 											description: """
-												Protocol for port. Must be UDP, TCP, or SCTP.
+												protocol is the protocol for port. Must be UDP, TCP, or SCTP.
 												Defaults to "TCP".
 												"""
 											type: "string"
@@ -15290,7 +15925,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									}
 									metadata: {
 										description: """
-											Standard object's metadata.
+											metadata is the standard object metadata.
 											More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#metadata
 											"""
 										properties: {
@@ -15340,18 +15975,18 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 												properties: {
 													apiGroup: {
 														description: """
-															APIGroup is the group for the resource being referenced.
+															apiGroup is the group for the resource being referenced.
 															If APIGroup is not specified, the specified Kind must be in the core API group.
 															For any other third-party types, APIGroup is required.
 															"""
 														type: "string"
 													}
 													kind: {
-														description: "Kind is the type of resource being referenced"
+														description: "kind is the type of resource being referenced"
 														type:        "string"
 													}
 													name: {
-														description: "Name is the name of resource being referenced"
+														description: "name is the name of resource being referenced"
 														type:        "string"
 													}
 												}
@@ -15390,23 +16025,23 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 												properties: {
 													apiGroup: {
 														description: """
-															APIGroup is the group for the resource being referenced.
+															apiGroup is the group for the resource being referenced.
 															If APIGroup is not specified, the specified Kind must be in the core API group.
 															For any other third-party types, APIGroup is required.
 															"""
 														type: "string"
 													}
 													kind: {
-														description: "Kind is the type of resource being referenced"
+														description: "kind is the type of resource being referenced"
 														type:        "string"
 													}
 													name: {
-														description: "Name is the name of resource being referenced"
+														description: "name is the name of resource being referenced"
 														type:        "string"
 													}
 													namespace: {
 														description: """
-															Namespace is the namespace of resource being referenced
+															namespace is the namespace of resource being referenced
 															Note that when a namespace is specified, a gateway.networking.k8s.io/ReferenceGrant object is required in the referent namespace to allow that namespace's owner to accept the reference. See the ReferenceGrant documentation for details.
 															(Alpha) This field requires the CrossNamespaceVolumeDataSource feature gate to be enabled.
 															"""
@@ -15439,7 +16074,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 															"x-kubernetes-int-or-string": true
 														}
 														description: """
-															Limits describes the maximum amount of compute resources allowed.
+															limits describes the maximum amount of compute resources allowed.
 															More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 															"""
 														type: "object"
@@ -15455,7 +16090,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 															"x-kubernetes-int-or-string": true
 														}
 														description: """
-															Requests describes the minimum amount of compute resources required.
+															requests describes the minimum amount of compute resources required.
 															If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 															otherwise to an implementation-defined value. Requests cannot exceed Limits.
 															More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -15699,7 +16334,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														}
 														status: {
 															description: """
-																Status is the status of the condition.
+																status is the status of the condition.
 																Can be True, False, Unknown.
 																More info: https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/persistent-volume-claim-v1/#:~:text=state%20of%20pvc-,conditions.status,-(string)%2C%20required
 																"""
@@ -15707,7 +16342,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														}
 														type: {
 															description: """
-																Type is the type of the condition.
+																type is the type of the condition.
 																More info: https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/persistent-volume-claim-v1/#:~:text=set%20to%20%27ResizeStarted%27.-,PersistentVolumeClaimCondition,-contains%20details%20about
 																"""
 															type: "string"
@@ -15734,16 +16369,22 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 												description: """
 													healthStatus contains the latest controller-reported health information
 													for the volume bound to this claim.
+													This is an alpha field and requires enabling the CSIVolumeHealth feature gate.
 													"""
 												properties: {
 													healthConditions: {
 														description: """
-															conditions is the set of adverse conditions reported by
-															the CSI controller plugin. An empty list means no adverse condition.
-															At most 16 conditions may be reported.
+															healthConditions is the set of health conditions reported by
+															a CSI plugin. At most 16 conditions may be reported.
+															An empty list means the CSI driver either does not support volume health
+															or has not reported it yet. If the driver supports volume health and the
+															volume is healthy, a Healthy condition is reported.
 															"""
 														items: {
-															description: "VolumeHealthCondition represents an adverse health condition reported for a volume."
+															description: """
+																VolumeHealthCondition represents a health condition reported for a volume.
+																Both pod and PVC reuse this type to report volume health in their status fields.
+																"""
 															properties: {
 																message: {
 																	description: """
@@ -15763,10 +16404,21 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																status: {
 																	description: """
 																		status is the machine-parseable health category.
-																		Possible values:
+																		Possible values are:
+																		- "Unknown": the driver reported an unknown health status, or a status Kubernetes does not recognize. The volume must not be considered healthy.
 																		- "Inaccessible": the volume cannot be accessed.
 																		- "DataLoss": data loss has been detected on the volume.
 																		- "Degraded": the volume is functioning with reduced capability.
+																		- "Healthy": the volume is healthy.
+
+																		This field allows additional enum values to be added to VolumeHealthStatusType via CSI spec change.
+																		A future version of a CSI driver may emit health conditions that Kubernetes components are not aware of.
+
+																		A writer which does not know how to handle incoming new VolumeHealthStatusType may classify the status
+																		as unknown.
+
+																		A reader which does not know how to handle new VolumeHealthStatusType MUST only use it for health reporting
+																		purposes.
 																		"""
 																	type: "string"
 																}
@@ -15785,9 +16437,12 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														"x-kubernetes-list-type": "map"
 													}
 													lastTransitionTime: {
-														description: "lastTransitionTime is when the current set of conditions first appeared."
-														format:      "date-time"
-														type:        "string"
+														description: """
+															lastTransitionTime is when the current set of (status, reason) pairs first appeared.
+															lastTransitionTime remains unchanged when only message associated with healthConditions change.
+															"""
+														format: "date-time"
+														type:   "string"
 													}
 												}
 												type: "object"
@@ -15818,8 +16473,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														type:        "string"
 													}
 												}
-												required: ["status"]
-												type:     "object"
+												type: "object"
 											}
 											phase: {
 												description: "phase represents the current phase of PersistentVolumeClaim."
@@ -15892,11 +16546,8 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 								properties: {
 									claims: {
 										description: """
-											Claims lists the names of resources, defined in spec.resourceClaims,
+											claims lists the names of resources, defined in spec.resourceClaims,
 											that are used by this container.
-
-											This field depends on the
-											DynamicResourceAllocation feature gate.
 
 											This field is immutable. It can only be set for containers.
 											"""
@@ -15905,7 +16556,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											properties: {
 												name: {
 													description: """
-														Name must match the name of one entry in pod.spec.resourceClaims of
+														name must match the name of one entry in pod.spec.resourceClaims of
 														the Pod where this field is used. It makes that resource available
 														inside a container.
 														"""
@@ -15913,7 +16564,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 												}
 												request: {
 													description: """
-														Request is the name chosen for a request in the referenced claim.
+														request is the name chosen for a request in the referenced claim.
 														If empty, everything from the claim is made available, otherwise
 														only the result of this request.
 														"""
@@ -15938,8 +16589,12 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											"x-kubernetes-int-or-string": true
 										}
 										description: """
-											Limits describes the maximum amount of compute resources allowed.
-											More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+											limits describes the maximum amount of compute resources allowed.
+											For kubelet cgroup enforcement:
+											- cpu and memory: a limit of 0 is treated the same as an unspecified limit. If
+											  neither the container nor the pod specifies a limit, the resource is not limited.
+											- hugepages: an unspecified limit is treated the same as a limit of 0.
+											More details: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 											"""
 										type: "object"
 									}
@@ -15954,7 +16609,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											"x-kubernetes-int-or-string": true
 										}
 										description: """
-											Requests describes the minimum amount of compute resources required.
+											requests describes the minimum amount of compute resources required.
 											If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 											otherwise to an implementation-defined value. Requests cannot exceed Limits.
 											More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -16011,7 +16666,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									}
 									fsGroup: {
 										description: """
-											A special supplemental group that applies to all containers in a pod.
+											fsGroup is a special supplemental group that applies to all containers in a pod.
 											Some volume types allow the Kubelet to change the ownership of that volume
 											to be owned by the pod:
 
@@ -16039,7 +16694,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									}
 									runAsGroup: {
 										description: """
-											The GID to run the entrypoint of the container process.
+											runAsGroup is the GID to run the entrypoint of the container process.
 											Uses runtime default if unset.
 											May also be set in SecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence
@@ -16051,7 +16706,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									}
 									runAsNonRoot: {
 										description: """
-											Indicates that the container must run as a non-root user.
+											runAsNonRoot indicates that the container must run as a non-root user.
 											If true, the Kubelet will validate the image at runtime to ensure that it
 											does not run as UID 0 (root) and fail to start the container if it does.
 											If unset or false, no such validation will be performed.
@@ -16062,7 +16717,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									}
 									runAsUser: {
 										description: """
-											The UID to run the entrypoint of the container process.
+											runAsUser is the UID to run the entrypoint of the container process.
 											Defaults to user specified in image metadata if unspecified.
 											May also be set in SecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence
@@ -16099,7 +16754,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									}
 									seLinuxOptions: {
 										description: """
-											The SELinux context to be applied to all containers.
+											seLinuxOptions is the SELinux context to be applied to all containers.
 											If unspecified, the container runtime will allocate a random SELinux context for each
 											container.  May also be set in SecurityContext.  If set in
 											both SecurityContext and PodSecurityContext, the value specified in SecurityContext
@@ -16108,19 +16763,19 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											"""
 										properties: {
 											level: {
-												description: "Level is SELinux level label that applies to the container."
+												description: "level is SELinux level label that applies to the container."
 												type:        "string"
 											}
 											role: {
-												description: "Role is a SELinux role label that applies to the container."
+												description: "role is a SELinux role label that applies to the container."
 												type:        "string"
 											}
 											type: {
-												description: "Type is a SELinux type label that applies to the container."
+												description: "type is a SELinux type label that applies to the container."
 												type:        "string"
 											}
 											user: {
-												description: "User is a SELinux user label that applies to the container."
+												description: "user is a SELinux user label that applies to the container."
 												type:        "string"
 											}
 										}
@@ -16128,7 +16783,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									}
 									seccompProfile: {
 										description: """
-											The seccomp options to use by the containers in this pod.
+											seccompProfile is the seccomp options to use by the containers in this pod.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
 										properties: {
@@ -16141,6 +16796,64 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													"""
 												type: "string"
 											}
+											oci: {
+												description: """
+													oci specifies a seccomp profile stored as an artifact in an OCI registry.
+													The container runtime merges the profile with a base profile, so the
+													effective profile permits an operation only if both permit it.
+													Must be set if type is "OCI". Must NOT be set for any other type.
+													This is an alpha field and requires enabling the SecurityProfileOCI feature gate.
+													"""
+												properties: {
+													baseProfile: {
+														description: """
+															baseProfile optionally specifies the base profile that the container
+															runtime merges with the OCI profile. The effective profile permits an
+															operation only if both permit it. When omitted, the container runtime
+															default profile is the base; a Localhost base profile takes its place.
+															"""
+														properties: {
+															localhostProfile: {
+																description: """
+																	localhostProfile indicates a base profile defined in a file on the node
+																	should be used. The profile must be preconfigured on the node to work.
+																	Must be a non-empty descending path, relative to the kubelet's configured seccomp profile location,
+																	of at most 4096 characters.
+																	Must be set if type is "Localhost". Must NOT be set for any other type.
+																	"""
+																type: "string"
+															}
+															type: {
+																description: """
+																	type indicates which kind of base profile will be applied.
+																	Valid options are:
+
+																	Localhost - a profile defined in a file on the node should be used.
+																	RuntimeDefault - the container runtime default profile should be used.
+																	"""
+																type: "string"
+															}
+														}
+														required: ["type"]
+														type:     "object"
+													}
+													ref: {
+														description: """
+															ref is the OCI reference of the profile.
+															It must be a digest-pinned reference in canonical form,
+															registry/repository@<algorithm>:<digest>, with the registry spelled out
+															(for example docker.io/library/profile, not profile or docker.io/profile).
+															Tags are rejected. The digest algorithm must be sha256, sha384, or sha512.
+															The maximum length is 1024 characters.
+															Pull secrets are assembled in the same way as for the container image by
+															looking up node credentials, service account image pull secrets, and pod spec image pull secrets.
+															"""
+														type: "string"
+													}
+												}
+												required: ["ref"]
+												type:     "object"
+											}
 											type: {
 												description: """
 													type indicates which kind of seccomp profile will be applied.
@@ -16149,6 +16862,10 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													Localhost - a profile defined in a file on the node should be used.
 													RuntimeDefault - the container runtime default profile should be used.
 													Unconfined - no profile should be applied.
+													OCI - a profile pulled from an OCI registry should be used, merged with a
+													base profile (see oci.baseProfile). Privileged containers cannot use it,
+													whether it is set on the container or inherited from the pod. This is an
+													alpha value and requires enabling the SecurityProfileOCI feature gate.
 													"""
 												type: "string"
 											}
@@ -16158,7 +16875,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									}
 									supplementalGroups: {
 										description: """
-											A list of groups applied to the first process run in each container, in
+											supplementalGroups is a list of groups applied to the first process run in each container, in
 											addition to the container's primary GID and fsGroup (if specified).  If
 											the SupplementalGroupsPolicy feature is enabled, the
 											supplementalGroupsPolicy field determines whether these are in addition
@@ -16177,17 +16894,16 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									}
 									supplementalGroupsPolicy: {
 										description: """
-											Defines how supplemental groups of the first container processes are calculated.
+											supplementalGroupsPolicy defines how supplemental groups of the first container processes are calculated.
 											Valid values are "Merge" and "Strict". If not specified, "Merge" is used.
-											(Alpha) Using the field requires the SupplementalGroupsPolicy feature gate to be enabled
-											and the container runtime must implement support for this feature.
+											The container runtime must implement support for this feature.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
 										type: "string"
 									}
 									sysctls: {
 										description: """
-											Sysctls hold a list of namespaced sysctls used for the pod. Pods with unsupported
+											sysctls hold a list of namespaced sysctls used for the pod. Pods with unsupported
 											sysctls (by the container runtime) might fail to launch.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
@@ -16195,11 +16911,11 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											description: "Sysctl defines a kernel parameter to be set"
 											properties: {
 												name: {
-													description: "Name of a property to set"
+													description: "name of a property to set"
 													type:        "string"
 												}
 												value: {
-													description: "Value of a property to set"
+													description: "value of a property to set"
 													type:        "string"
 												}
 											}
@@ -16214,7 +16930,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									}
 									windowsOptions: {
 										description: """
-											The Windows specific settings applied to all containers.
+											windowsOptions is the Windows specific settings applied to all containers.
 											If unspecified, the options within a container's SecurityContext will be used.
 											If set in both SecurityContext and PodSecurityContext, the value specified in SecurityContext takes precedence.
 											Note that this field cannot be set when spec.os.name is linux.
@@ -16222,19 +16938,19 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										properties: {
 											gmsaCredentialSpec: {
 												description: """
-													GMSACredentialSpec is where the GMSA admission webhook
+													gmsaCredentialSpec is where the GMSA admission webhook
 													(https://github.com/kubernetes-sigs/windows-gmsa) inlines the contents of the
 													GMSA credential spec named by the GMSACredentialSpecName field.
 													"""
 												type: "string"
 											}
 											gmsaCredentialSpecName: {
-												description: "GMSACredentialSpecName is the name of the GMSA credential spec to use."
+												description: "gmsaCredentialSpecName is the name of the GMSA credential spec to use."
 												type:        "string"
 											}
 											hostProcess: {
 												description: """
-													HostProcess determines if a container should be run as a 'Host Process' container.
+													hostProcess determines if a container should be run as a 'Host Process' container.
 													All of a Pod's containers must have the same effective HostProcess value
 													(it is not allowed to have a mix of HostProcess containers and non-HostProcess containers).
 													In addition, if HostProcess is true then HostNetwork must also be set to true.
@@ -16243,7 +16959,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											}
 											runAsUserName: {
 												description: """
-													The UserName in Windows to run the entrypoint of the container process.
+													runAsUserName is the UserName in Windows to run the entrypoint of the container process.
 													Defaults to the user specified in image metadata if unspecified.
 													May also be set in PodSecurityContext. If set in both SecurityContext and
 													PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -16291,21 +17007,21 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 									properties: {
 										effect: {
 											description: """
-												Effect indicates the taint effect to match. Empty means match all taint effects.
+												effect indicates the taint effect to match. Empty means match all taint effects.
 												When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.
 												"""
 											type: "string"
 										}
 										key: {
 											description: """
-												Key is the taint key that the toleration applies to. Empty means match all taint keys.
+												key is the taint key that the toleration applies to. Empty means match all taint keys.
 												If the key is empty, operator must be Exists; this combination means to match all values and all keys.
 												"""
 											type: "string"
 										}
 										operator: {
 											description: """
-												Operator represents a key's relationship to the value.
+												operator represents a key's relationship to the value.
 												Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal.
 												Exists is equivalent to wildcard for value, so that a pod can
 												tolerate all taints of a particular category.
@@ -16315,7 +17031,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										}
 										tolerationSeconds: {
 											description: """
-												TolerationSeconds represents the period of time the toleration (which must be
+												tolerationSeconds represents the period of time the toleration (which must be
 												of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default,
 												it is not set, which means tolerate the taint forever (do not evict). Zero and
 												negative values will be treated as 0 (evict immediately) by the system.
@@ -16325,7 +17041,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										}
 										value: {
 											description: """
-												Value is the taint value the toleration matches to.
+												value is the taint value the toleration matches to.
 												If the operator is Exists, the value should be empty, otherwise just a regular string.
 												"""
 											type: "string"
@@ -16344,6 +17060,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											description: """
 												awsElasticBlockStore represents an AWS Disk resource that is attached to a
 												kubelet's host machine and then exposed to the pod.
+
 												Deprecated: AWSElasticBlockStore is deprecated. All operations for the in-tree
 												awsElasticBlockStore type are redirected to the ebs.csi.aws.com CSI driver.
 												More info: https://kubernetes.io/docs/concepts/storage/volumes#awselasticblockstore
@@ -16389,6 +17106,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										azureDisk: {
 											description: """
 												azureDisk represents an Azure Data Disk mount on the host and bind mount to the pod.
+
 												Deprecated: AzureDisk is deprecated. All operations for the in-tree azureDisk type
 												are redirected to the disk.csi.azure.com CSI driver.
 												"""
@@ -16436,6 +17154,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										azureFile: {
 											description: """
 												azureFile represents an Azure File Service mount on the host and bind mount to the pod.
+
 												Deprecated: AzureFile is deprecated. All operations for the in-tree azureFile type
 												are redirected to the file.csi.azure.com CSI driver.
 												"""
@@ -16464,7 +17183,8 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										}
 										cephfs: {
 											description: """
-												cephFS represents a Ceph FS mount on the host that shares a pod's lifetime.
+												cephfs represents a Ceph FS mount on the host that shares a pod's lifetime.
+
 												Deprecated: CephFS is deprecated and the in-tree cephfs type is no longer supported.
 												"""
 											properties: {
@@ -16504,7 +17224,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -16529,6 +17249,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										cinder: {
 											description: """
 												cinder represents a cinder volume attached and mounted on kubelets host machine.
+
 												Deprecated: Cinder is deprecated. All operations for the in-tree cinder type
 												are redirected to the cinder.csi.openstack.org CSI driver.
 												More info: https://examples.k8s.io/mysql-cinder-pd/README.md
@@ -16559,7 +17280,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -16601,7 +17322,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
@@ -16648,7 +17369,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																description: """
 																	user is Optional: The owner UID of the created file.
 																	If specified, the item-level user field takes precedence over defaultUser.
-																	(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																	(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																	"""
 																format: "int64"
 																type:   "integer"
@@ -16666,7 +17387,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 												name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -16711,7 +17432,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -16746,7 +17467,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											properties: {
 												defaultMode: {
 													description: """
-														Optional: mode bits to use on created files by default. Must be a
+														defaultMode is mode bits to use on created files by default. Must be a
 														Optional: mode bits used to set permissions on created files by default.
 														Must be an octal value between 0000 and 0777 or a decimal value between 0 and 511.
 														YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
@@ -16762,25 +17483,25 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
 												}
 												items: {
-													description: "Items is a list of downward API volume file"
+													description: "items is a list of downward API volume file"
 													items: {
 														description: "DownwardAPIVolumeFile represents information to create the file containing the pod field"
 														properties: {
 															fieldRef: {
-																description: "Required: Selects a field of the pod: only annotations, labels, name, namespace and uid are supported."
+																description: "fieldRef selects a field of the pod: only annotations, labels, name, namespace and uid are supported. Required."
 																properties: {
 																	apiVersion: {
-																		description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+																		description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 																		type:        "string"
 																	}
 																	fieldPath: {
-																		description: "Path of the field to select in the specified API version."
+																		description: "fieldPath is the path of the field to select in the specified API version."
 																		type:        "string"
 																	}
 																}
@@ -16790,7 +17511,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 															}
 															mode: {
 																description: """
-																	Optional: mode bits used to set permissions on this file, must be an octal value
+																	mode is optional: mode bits used to set permissions on this file, must be an octal value
 																	between 0000 and 0777 or a decimal value between 0 and 511.
 																	YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
 																	If not specified, the volume defaultMode will be used.
@@ -16801,17 +17522,17 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																type:   "integer"
 															}
 															path: {
-																description: "Required: Path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
+																description: "path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
 																type:        "string"
 															}
 															resourceFieldRef: {
 																description: """
-																	Selects a resource of the container: only resources limits and requests
+																	resourceFieldRef selects a resource of the container: only resources limits and requests
 																	(limits.cpu, limits.memory, requests.cpu and requests.memory) are currently supported.
 																	"""
 																properties: {
 																	containerName: {
-																		description: "Container name: required for volumes, optional for env vars"
+																		description: "containerName is the name of the container: required for volumes, optional for env vars"
 																		type:        "string"
 																	}
 																	divisor: {
@@ -16820,12 +17541,15 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																		}, {
 																			type: "string"
 																		}]
-																		description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+																		description: """
+																			divisor optionally indicates how the resource from the container should be scaled.
+																			If unset or 0, the resource is not scaled (divisor is treated as 1).
+																			"""
 																		pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 																		"x-kubernetes-int-or-string": true
 																	}
 																	resource: {
-																		description: "Required: resource to select"
+																		description: "resource is the resource to select"
 																		type:        "string"
 																	}
 																}
@@ -16837,7 +17561,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																description: """
 																	user is Optional: The owner UID of the created file.
 																	If specified, the item-level user field takes precedence over defaultUser.
-																	(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																	(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																	"""
 																format: "int64"
 																type:   "integer"
@@ -16930,7 +17654,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 												"""
 											properties: volumeClaimTemplate: {
 												description: """
-													Will be used to create a stand-alone PVC to provision the volume.
+													volumeClaimTemplate will be used to create a stand-alone PVC to provision the volume.
 													The pod in which this EphemeralVolumeSource is embedded will be the
 													owner of the PVC, i.e. the PVC will be deleted together with the
 													pod.  The name of the PVC will be `<pod name>-<volume name>` where
@@ -16955,7 +17679,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 												properties: {
 													metadata: {
 														description: """
-															May contain labels and annotations that will be copied into the PVC
+															metadata may contain labels and annotations that will be copied into the PVC
 															when creating it. No other fields are allowed and will be rejected during
 															validation.
 															"""
@@ -16979,7 +17703,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													}
 													spec: {
 														description: """
-															The specification for the PersistentVolumeClaim. The entire content is
+															spec is the specification for the PersistentVolumeClaim. The entire content is
 															copied unchanged into the PVC that gets created from this
 															template. The same fields as in a PersistentVolumeClaim
 															are also valid here.
@@ -17008,18 +17732,18 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																properties: {
 																	apiGroup: {
 																		description: """
-																			APIGroup is the group for the resource being referenced.
+																			apiGroup is the group for the resource being referenced.
 																			If APIGroup is not specified, the specified Kind must be in the core API group.
 																			For any other third-party types, APIGroup is required.
 																			"""
 																		type: "string"
 																	}
 																	kind: {
-																		description: "Kind is the type of resource being referenced"
+																		description: "kind is the type of resource being referenced"
 																		type:        "string"
 																	}
 																	name: {
-																		description: "Name is the name of resource being referenced"
+																		description: "name is the name of resource being referenced"
 																		type:        "string"
 																	}
 																}
@@ -17058,23 +17782,23 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																properties: {
 																	apiGroup: {
 																		description: """
-																			APIGroup is the group for the resource being referenced.
+																			apiGroup is the group for the resource being referenced.
 																			If APIGroup is not specified, the specified Kind must be in the core API group.
 																			For any other third-party types, APIGroup is required.
 																			"""
 																		type: "string"
 																	}
 																	kind: {
-																		description: "Kind is the type of resource being referenced"
+																		description: "kind is the type of resource being referenced"
 																		type:        "string"
 																	}
 																	name: {
-																		description: "Name is the name of resource being referenced"
+																		description: "name is the name of resource being referenced"
 																		type:        "string"
 																	}
 																	namespace: {
 																		description: """
-																			Namespace is the namespace of resource being referenced
+																			namespace is the namespace of resource being referenced
 																			Note that when a namespace is specified, a gateway.networking.k8s.io/ReferenceGrant object is required in the referent namespace to allow that namespace's owner to accept the reference. See the ReferenceGrant documentation for details.
 																			(Alpha) This field requires the CrossNamespaceVolumeDataSource feature gate to be enabled.
 																			"""
@@ -17107,7 +17831,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																			"x-kubernetes-int-or-string": true
 																		}
 																		description: """
-																			Limits describes the maximum amount of compute resources allowed.
+																			limits describes the maximum amount of compute resources allowed.
 																			More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 																			"""
 																		type: "object"
@@ -17123,7 +17847,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																			"x-kubernetes-int-or-string": true
 																		}
 																		description: """
-																			Requests describes the minimum amount of compute resources required.
+																			requests describes the minimum amount of compute resources required.
 																			If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 																			otherwise to an implementation-defined value. Requests cannot exceed Limits.
 																			More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -17229,7 +17953,8 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 												required: ["spec"]
 												type:     "object"
 											}
-											type: "object"
+											required: ["volumeClaimTemplate"]
+											type:     "object"
 										}
 										fc: {
 											description: "fc represents a Fibre Channel resource that is attached to a kubelet's host machine and then exposed to the pod."
@@ -17276,6 +18001,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											description: """
 												flexVolume represents a generic volume resource that is
 												provisioned/attached using an exec based plugin.
+
 												Deprecated: FlexVolume is deprecated. Consider using a CSIDriver instead.
 												"""
 											properties: {
@@ -17314,7 +18040,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -17332,6 +18058,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										flocker: {
 											description: """
 												flocker represents a Flocker volume attached to a kubelet's host machine. This depends on the Flocker control service being running.
+
 												Deprecated: Flocker is deprecated and the in-tree flocker type is no longer supported.
 												"""
 											properties: {
@@ -17353,6 +18080,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											description: """
 												gcePersistentDisk represents a GCE Disk resource that is attached to a
 												kubelet's host machine and then exposed to the pod.
+
 												Deprecated: GCEPersistentDisk is deprecated. All operations for the in-tree
 												gcePersistentDisk type are redirected to the pd.csi.storage.gke.io CSI driver.
 												More info: https://kubernetes.io/docs/concepts/storage/volumes#gcepersistentdisk
@@ -17400,6 +18128,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										gitRepo: {
 											description: """
 												gitRepo represents a git repository at a particular revision.
+
 												Deprecated: GitRepo is deprecated. To provision a container with a git repo, mount an
 												EmptyDir into an InitContainer that clones the repo using git, then mount the EmptyDir
 												into the Pod's container.
@@ -17429,6 +18158,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										glusterfs: {
 											description: """
 												glusterfs represents a Glusterfs mount on the host that shares a pod's lifetime.
+
 												Deprecated: Glusterfs is deprecated and the in-tree glusterfs type is no longer supported.
 												"""
 											properties: {
@@ -17507,7 +18237,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											properties: {
 												pullPolicy: {
 													description: """
-														Policy for pulling OCI objects. Possible values are:
+														pullPolicy is the policy for pulling OCI objects. Possible values are:
 														Always: the kubelet always attempts to pull the reference. Container creation will fail If the pull fails.
 														Never: the kubelet never pulls the reference and only uses a local image or artifact. Container creation will fail if the reference isn't present.
 														IfNotPresent: the kubelet pulls if the reference isn't already present on disk. Container creation will fail if the reference isn't present and the pull fails.
@@ -17517,7 +18247,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 												}
 												reference: {
 													description: """
-														Required: Image or artifact reference to be used.
+														reference is required: Image or artifact reference to be used.
 														Behaves in the same way as pod.spec.containers[*].image.
 														Pull secrets will be assembled in the same way as for the container image by looking up node credentials, SA image pull secrets, and pod spec image pull secrets.
 														More info: https://kubernetes.io/docs/concepts/containers/images
@@ -17599,7 +18329,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -17620,7 +18350,6 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											}
 											required: [
 												"iqn",
-												"lun",
 												"targetPortal",
 											]
 											type: "object"
@@ -17670,7 +18399,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										}
 										persistentVolumeClaim: {
 											description: """
-												persistentVolumeClaimVolumeSource represents a reference to a
+												persistentVolumeClaim represents a reference to a
 												PersistentVolumeClaim in the same namespace.
 												More info: https://kubernetes.io/docs/concepts/storage/persistent-volumes#persistentvolumeclaims
 												"""
@@ -17696,6 +18425,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										photonPersistentDisk: {
 											description: """
 												photonPersistentDisk represents a PhotonController persistent disk attached and mounted on kubelets host machine.
+
 												Deprecated: PhotonPersistentDisk is deprecated and the in-tree photonPersistentDisk type is no longer supported.
 												"""
 											properties: {
@@ -17718,13 +18448,14 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										portworxVolume: {
 											description: """
 												portworxVolume represents a portworx volume attached and mounted on kubelets host machine.
+
 												Deprecated: PortworxVolume is deprecated. All operations for the in-tree portworxVolume type
 												are redirected to the pxd.portworx.com CSI driver.
 												"""
 											properties: {
 												fsType: {
 													description: """
-														fSType represents the filesystem type to mount
+														fsType represents the filesystem type to mount
 														Must be a filesystem type supported by the host operating system.
 														Ex. "ext4", "xfs". Implicitly inferred to be "ext4" if unspecified.
 														"""
@@ -17764,7 +18495,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
@@ -17782,7 +18513,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 														properties: {
 															clusterTrustBundle: {
 																description: """
-																	ClusterTrustBundle allows a pod to access the `.spec.trustBundle` field
+																	clusterTrustBundle allows a pod to access the `.spec.trustBundle` field
 																	of ClusterTrustBundle objects in an auto-updating file.
 
 																	Alpha, gated by the ClusterTrustBundleProjection feature gate.
@@ -17799,7 +18530,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																properties: {
 																	labelSelector: {
 																		description: """
-																			Select all ClusterTrustBundles that match this label selector.  Only has
+																			labelSelector selects all ClusterTrustBundles that match this label selector.  Only has
 																			effect if signerName is set.  Mutually-exclusive with name.  If unset,
 																			interpreted as "match nothing".  If set but empty, interpreted as "match
 																			everything".
@@ -17860,14 +18591,14 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																	}
 																	name: {
 																		description: """
-																			Select a single ClusterTrustBundle by object name.  Mutually-exclusive
+																			name selects a single ClusterTrustBundle by object name.  Mutually-exclusive
 																			with signerName and labelSelector.
 																			"""
 																		type: "string"
 																	}
 																	optional: {
 																		description: """
-																			If true, don't block pod startup if the referenced ClusterTrustBundle(s)
+																			optional indicates that if true, don't block pod startup if the referenced ClusterTrustBundle(s)
 																			aren't available.  If using name, then the named ClusterTrustBundle is
 																			allowed not to exist.  If using signerName, then the combination of
 																			signerName and labelSelector is allowed to match zero
@@ -17876,12 +18607,12 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																		type: "boolean"
 																	}
 																	path: {
-																		description: "Relative path from the volume root to write the bundle."
+																		description: "path is the relative path from the volume root to write the bundle."
 																		type:        "string"
 																	}
 																	signerName: {
 																		description: """
-																			Select all ClusterTrustBundles that match this signer name.
+																			signerName selects all ClusterTrustBundles that match this signer name.
 																			Mutually-exclusive with name.  The contents of all selected
 																			ClusterTrustBundles will be unified and deduplicated.
 																			"""
@@ -17891,7 +18622,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																		description: """
 																			user is Optional: The owner UID of the created file.
 																			If specified, the item-level user field takes precedence over defaultUser.
-																			(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																			(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																			"""
 																		format: "int64"
 																		type:   "integer"
@@ -17945,7 +18676,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																					description: """
 																						user is Optional: The owner UID of the created file.
 																						If specified, the item-level user field takes precedence over defaultUser.
-																						(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																						(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																						"""
 																					format: "int64"
 																					type:   "integer"
@@ -17963,7 +18694,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -17982,19 +18713,19 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 															downwardAPI: {
 																description: "downwardAPI information about the downwardAPI data to project"
 																properties: items: {
-																	description: "Items is a list of DownwardAPIVolume file"
+																	description: "items is a list of DownwardAPIVolume file"
 																	items: {
 																		description: "DownwardAPIVolumeFile represents information to create the file containing the pod field"
 																		properties: {
 																			fieldRef: {
-																				description: "Required: Selects a field of the pod: only annotations, labels, name, namespace and uid are supported."
+																				description: "fieldRef selects a field of the pod: only annotations, labels, name, namespace and uid are supported. Required."
 																				properties: {
 																					apiVersion: {
-																						description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+																						description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 																						type:        "string"
 																					}
 																					fieldPath: {
-																						description: "Path of the field to select in the specified API version."
+																						description: "fieldPath is the path of the field to select in the specified API version."
 																						type:        "string"
 																					}
 																				}
@@ -18004,7 +18735,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																			}
 																			mode: {
 																				description: """
-																					Optional: mode bits used to set permissions on this file, must be an octal value
+																					mode is optional: mode bits used to set permissions on this file, must be an octal value
 																					between 0000 and 0777 or a decimal value between 0 and 511.
 																					YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
 																					If not specified, the volume defaultMode will be used.
@@ -18015,17 +18746,17 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																				type:   "integer"
 																			}
 																			path: {
-																				description: "Required: Path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
+																				description: "path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
 																				type:        "string"
 																			}
 																			resourceFieldRef: {
 																				description: """
-																					Selects a resource of the container: only resources limits and requests
+																					resourceFieldRef selects a resource of the container: only resources limits and requests
 																					(limits.cpu, limits.memory, requests.cpu and requests.memory) are currently supported.
 																					"""
 																				properties: {
 																					containerName: {
-																						description: "Container name: required for volumes, optional for env vars"
+																						description: "containerName is the name of the container: required for volumes, optional for env vars"
 																						type:        "string"
 																					}
 																					divisor: {
@@ -18034,12 +18765,15 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																						}, {
 																							type: "string"
 																						}]
-																						description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+																						description: """
+																							divisor optionally indicates how the resource from the container should be scaled.
+																							If unset or 0, the resource is not scaled (divisor is treated as 1).
+																							"""
 																						pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 																						"x-kubernetes-int-or-string": true
 																					}
 																					resource: {
-																						description: "Required: resource to select"
+																						description: "resource is the resource to select"
 																						type:        "string"
 																					}
 																				}
@@ -18051,7 +18785,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																				description: """
 																					user is Optional: The owner UID of the created file.
 																					If specified, the item-level user field takes precedence over defaultUser.
-																					(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																					(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																					"""
 																				format: "int64"
 																				type:   "integer"
@@ -18067,7 +18801,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 															}
 															podCertificate: {
 																description: """
-																	Projects an auto-rotating credential bundle (private key and certificate
+																	podCertificate projects an auto-rotating credential bundle (private key and certificate
 																	chain) that the pod can use either as a TLS client or server.
 
 																	Kubelet generates a private key and uses it to send a
@@ -18105,7 +18839,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																properties: {
 																	certificateChainPath: {
 																		description: """
-																			Write the certificate chain at this path in the projected volume.
+																			certificateChainPath is the path to write the certificate chain at this path in the projected volume.
 
 																			Most applications should use credentialBundlePath.  When using keyPath
 																			and certificateChainPath, your application needs to check that the key
@@ -18116,7 +18850,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																	}
 																	credentialBundlePath: {
 																		description: """
-																			Write the credential bundle at this path in the projected volume.
+																			credentialBundlePath is the path to write the credential bundle at in the projected volume.
 
 																			The credential bundle is a single file that contains multiple PEM blocks.
 																			The first PEM block is a PRIVATE KEY block, containing a PKCS#8 private
@@ -18134,7 +18868,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																	}
 																	keyPath: {
 																		description: """
-																			Write the key at this path in the projected volume.
+																			keyPath is the path to write the key at in the projected volume.
 
 																			Most applications should use credentialBundlePath.  When using keyPath
 																			and certificateChainPath, your application needs to check that the key
@@ -18145,10 +18879,12 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																	}
 																	keyType: {
 																		description: """
-																			The type of keypair Kubelet will generate for the pod.
+																			keyType is the type of keypair Kubelet will generate for the pod.
 
 																			Valid values are "RSA3072", "RSA4096", "ECDSAP256", "ECDSAP384",
-																			"ECDSAP521", and "ED25519".
+																			"ECDSAP521", "ED25519", "MLDSA44", "MLDSA65", and "MLDSA87".
+
+																			MLDSA key types are only allowed when the PodCertificateMLDSA feature gate is enabled.
 																			"""
 																		type: "string"
 																	}
@@ -18174,14 +18910,14 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																		type:   "integer"
 																	}
 																	signerName: {
-																		description: "Kubelet's generated CSRs will be addressed to this signer."
+																		description: "signerName is the name of the signer. Kubelet's generated CSRs will be addressed to this signer."
 																		type:        "string"
 																	}
 																	user: {
 																		description: """
 																			user is Optional: The owner UID of the created file.
 																			If specified, the item-level user field takes precedence over defaultUser.
-																			(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																			(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																			"""
 																		format: "int64"
 																		type:   "integer"
@@ -18257,7 +18993,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																					description: """
 																						user is Optional: The owner UID of the created file.
 																						If specified, the item-level user field takes precedence over defaultUser.
-																						(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																						(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																						"""
 																					format: "int64"
 																					type:   "integer"
@@ -18275,7 +19011,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -18326,7 +19062,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																		description: """
 																			user is Optional: The owner UID of the created file.
 																			If specified, the item-level user field takes precedence over defaultUser.
-																			(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																			(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																			"""
 																		format: "int64"
 																		type:   "integer"
@@ -18347,6 +19083,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										quobyte: {
 											description: """
 												quobyte represents a Quobyte mount on the host that shares a pod's lifetime.
+
 												Deprecated: Quobyte is deprecated and the in-tree quobyte type is no longer supported.
 												"""
 											properties: {
@@ -18400,6 +19137,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										rbd: {
 											description: """
 												rbd represents a Rados Block Device mount on the host that shares a pod's lifetime.
+
 												Deprecated: RBD is deprecated and the in-tree rbd type is no longer supported.
 												"""
 											properties: {
@@ -18464,7 +19202,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -18494,6 +19232,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										scaleIO: {
 											description: """
 												scaleIO represents a ScaleIO persistent volume attached and mounted on Kubernetes nodes.
+
 												Deprecated: ScaleIO is deprecated and the in-tree scaleIO type is no longer supported.
 												"""
 											properties: {
@@ -18530,7 +19269,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -18571,8 +19310,8 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											}
 											required: [
 												"gateway",
-												"secretRef",
 												"system",
+												"volumeName",
 											]
 											type: "object"
 										}
@@ -18599,7 +19338,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
@@ -18646,7 +19385,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 																description: """
 																	user is Optional: The owner UID of the created file.
 																	If specified, the item-level user field takes precedence over defaultUser.
-																	(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																	(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																	"""
 																format: "int64"
 																type:   "integer"
@@ -18677,7 +19416,8 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										}
 										storageos: {
 											description: """
-												storageOS represents a StorageOS volume attached and mounted on Kubernetes nodes.
+												storageos represents a StorageOS volume attached and mounted on Kubernetes nodes.
+
 												Deprecated: StorageOS is deprecated and the in-tree storageos type is no longer supported.
 												"""
 											properties: {
@@ -18704,7 +19444,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -18734,11 +19474,13 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 													type: "string"
 												}
 											}
-											type: "object"
+											required: ["volumeName"]
+											type:     "object"
 										}
 										vsphereVolume: {
 											description: """
 												vsphereVolume represents a vSphere volume attached and mounted on kubelets host machine.
+
 												Deprecated: VsphereVolume is deprecated. All operations for the in-tree vsphereVolume type
 												are redirected to the csi.vsphere.vmware.com CSI driver.
 												"""
@@ -18792,7 +19534,7 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											"x-kubernetes-list-type": "set"
 										}
 										mountPath: {
-											description: "Path within the container at which the volume should be mounted."
+											description: "mountPath is the path within the container at which the volume should be mounted."
 											type:        "string"
 										}
 										mountPropagation: {
@@ -18807,19 +19549,19 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 											type: "string"
 										}
 										name: {
-											description: "This must match the Name of a Volume."
+											description: "name must match the Name of a Volume."
 											type:        "string"
 										}
 										readOnly: {
 											description: """
-												Mounted read-only if true, read-write otherwise (false or unspecified).
+												readOnly mounted read-only if true, read-write otherwise (false or unspecified).
 												Defaults to false.
 												"""
 											type: "boolean"
 										}
 										recursiveReadOnly: {
 											description: """
-												RecursiveReadOnly specifies whether read-only mounts should be handled
+												recursiveReadOnly specifies whether read-only mounts should be handled
 												recursively.
 
 												If ReadOnly is false, this field has no meaning and must be unspecified.
@@ -18840,14 +19582,14 @@ customresourcedefinition: "collectors.fluentbit.fluent.io": {
 										}
 										subPath: {
 											description: """
-												Path within the volume from which the container's volume should be mounted.
+												subPath is the path within the volume from which the container's volume should be mounted.
 												Defaults to "" (volume's root).
 												"""
 											type: "string"
 										}
 										subPathExpr: {
 											description: """
-												Expanded path within the volume from which the container's volume should be mounted.
+												subPathExpr is the expanded path within the volume from which the container's volume should be mounted.
 												Behaves similarly to SubPath but environment variable references $(VAR_NAME) are expanded using the container's environment.
 												Defaults to "" (volume's root).
 												SubPathExpr and SubPath are mutually exclusive.
@@ -19485,7 +20227,7 @@ customresourcedefinition: "filters.fluentbit.fluent.io": {
 													properties: {
 														key: {
 															description: """
-																The key to select from the ConfigMap's Data field.
+																key is the key to select from the ConfigMap's Data field.
 																Keys in the BinaryData field are not currently propagated to container env vars.
 																"""
 															type: "string"
@@ -19493,7 +20235,7 @@ customresourcedefinition: "filters.fluentbit.fluent.io": {
 														name: {
 															default: ""
 															description: """
-																Name of the referent.
+																name of the referent.
 																This field is effectively required, but due to backwards compatibility is
 																allowed to be empty. Instances of this type with an empty value here are
 																almost certainly wrong.
@@ -19502,7 +20244,7 @@ customresourcedefinition: "filters.fluentbit.fluent.io": {
 															type: "string"
 														}
 														optional: {
-															description: "Specify whether the ConfigMap or its key must be defined"
+															description: "optional specifies whether the ConfigMap or its key must be defined"
 															type:        "boolean"
 														}
 													}
@@ -21424,11 +22166,11 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 								description: "Pod's scheduling constraints."
 								properties: {
 									nodeAffinity: {
-										description: "Describes node affinity scheduling rules for the pod."
+										description: "nodeAffinity describes node affinity scheduling rules for the pod."
 										properties: {
 											preferredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													The scheduler will prefer to schedule pods to nodes that satisfy
+													preferredDuringSchedulingIgnoredDuringExecution specifies that the scheduler will prefer to schedule pods to nodes that satisfy
 													the affinity expressions specified by this field, but it may choose
 													a node that violates one or more of the expressions. The node that is
 													most preferred is the one with the greatest sum of weights, i.e.
@@ -21445,10 +22187,10 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														"""
 													properties: {
 														preference: {
-															description: "A node selector term, associated with the corresponding weight."
+															description: "preference is a node selector term, associated with the corresponding weight."
 															properties: {
 																matchExpressions: {
-																	description: "A list of node selector requirements by node's labels."
+																	description: "matchExpressions is a list of node selector requirements by node's labels."
 																	items: {
 																		description: """
 																			A node selector requirement is a selector that contains values, a key, and an operator
@@ -21456,19 +22198,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																			"""
 																		properties: {
 																			key: {
-																				description: "The label key that the selector applies to."
+																				description: "key is the label key that the selector applies to."
 																				type:        "string"
 																			}
 																			operator: {
 																				description: """
-																					Represents a key's relationship to a set of values.
+																					operator represents a key's relationship to a set of values.
 																					Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																					"""
 																				type: "string"
 																			}
 																			values: {
 																				description: """
-																					An array of string values. If the operator is In or NotIn,
+																					values is an array of string values. If the operator is In or NotIn,
 																					the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																					the values array must be empty. If the operator is Gt or Lt, the values
 																					array must have a single element, which will be interpreted as an integer.
@@ -21489,7 +22231,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	"x-kubernetes-list-type": "atomic"
 																}
 																matchFields: {
-																	description: "A list of node selector requirements by node's fields."
+																	description: "matchFields is a list of node selector requirements by node's fields."
 																	items: {
 																		description: """
 																			A node selector requirement is a selector that contains values, a key, and an operator
@@ -21497,19 +22239,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																			"""
 																		properties: {
 																			key: {
-																				description: "The label key that the selector applies to."
+																				description: "key is the label key that the selector applies to."
 																				type:        "string"
 																			}
 																			operator: {
 																				description: """
-																					Represents a key's relationship to a set of values.
+																					operator represents a key's relationship to a set of values.
 																					Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																					"""
 																				type: "string"
 																			}
 																			values: {
 																				description: """
-																					An array of string values. If the operator is In or NotIn,
+																					values is an array of string values. If the operator is In or NotIn,
 																					the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																					the values array must be empty. If the operator is Gt or Lt, the values
 																					array must have a single element, which will be interpreted as an integer.
@@ -21534,7 +22276,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															"x-kubernetes-map-type": "atomic"
 														}
 														weight: {
-															description: "Weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100."
+															description: "weight is the weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100."
 															format:      "int32"
 															type:        "integer"
 														}
@@ -21550,14 +22292,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											}
 											requiredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													If the affinity requirements specified by this field are not met at
+													requiredDuringSchedulingIgnoredDuringExecution specifies that if the affinity requirements specified by this field are not met at
 													scheduling time, the pod will not be scheduled onto the node.
 													If the affinity requirements specified by this field cease to be met
 													at some point during pod execution (e.g. due to an update), the system
 													may or may not try to eventually evict the pod from its node.
 													"""
 												properties: nodeSelectorTerms: {
-													description: "Required. A list of node selector terms. The terms are ORed."
+													description: """
+														nodeSelectorTerms is a list of node selector terms. The terms are ORed.
+														Required. A list of node selector terms. The terms are ORed.
+														"""
 													items: {
 														description: """
 															A null or empty node selector term matches no objects. The requirements of
@@ -21566,7 +22311,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															"""
 														properties: {
 															matchExpressions: {
-																description: "A list of node selector requirements by node's labels."
+																description: "matchExpressions is a list of node selector requirements by node's labels."
 																items: {
 																	description: """
 																		A node selector requirement is a selector that contains values, a key, and an operator
@@ -21574,19 +22319,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		"""
 																	properties: {
 																		key: {
-																			description: "The label key that the selector applies to."
+																			description: "key is the label key that the selector applies to."
 																			type:        "string"
 																		}
 																		operator: {
 																			description: """
-																				Represents a key's relationship to a set of values.
+																				operator represents a key's relationship to a set of values.
 																				Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																				"""
 																			type: "string"
 																		}
 																		values: {
 																			description: """
-																				An array of string values. If the operator is In or NotIn,
+																				values is an array of string values. If the operator is In or NotIn,
 																				the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																				the values array must be empty. If the operator is Gt or Lt, the values
 																				array must have a single element, which will be interpreted as an integer.
@@ -21607,7 +22352,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																"x-kubernetes-list-type": "atomic"
 															}
 															matchFields: {
-																description: "A list of node selector requirements by node's fields."
+																description: "matchFields is a list of node selector requirements by node's fields."
 																items: {
 																	description: """
 																		A node selector requirement is a selector that contains values, a key, and an operator
@@ -21615,19 +22360,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		"""
 																	properties: {
 																		key: {
-																			description: "The label key that the selector applies to."
+																			description: "key is the label key that the selector applies to."
 																			type:        "string"
 																		}
 																		operator: {
 																			description: """
-																				Represents a key's relationship to a set of values.
+																				operator represents a key's relationship to a set of values.
 																				Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																				"""
 																			type: "string"
 																		}
 																		values: {
 																			description: """
-																				An array of string values. If the operator is In or NotIn,
+																				values is an array of string values. If the operator is In or NotIn,
 																				the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																				the values array must be empty. If the operator is Gt or Lt, the values
 																				array must have a single element, which will be interpreted as an integer.
@@ -21662,11 +22407,11 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										type: "object"
 									}
 									podAffinity: {
-										description: "Describes pod affinity scheduling rules (e.g. co-locate this pod in the same node, zone, etc. as some other pod(s))."
+										description: "podAffinity describes pod affinity scheduling rules (e.g. co-locate this pod in the same node, zone, etc. as some other pod(s))."
 										properties: {
 											preferredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													The scheduler will prefer to schedule pods to nodes that satisfy
+													preferredDuringSchedulingIgnoredDuringExecution specifies that the scheduler will prefer to schedule pods to nodes that satisfy
 													the affinity expressions specified by this field, but it may choose
 													a node that violates one or more of the expressions. The node that is
 													most preferred is the one with the greatest sum of weights, i.e.
@@ -21680,11 +22425,11 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													description: "The weights of all of the matched WeightedPodAffinityTerm fields are added per-node to find the most preferred node(s)"
 													properties: {
 														podAffinityTerm: {
-															description: "Required. A pod affinity term, associated with the corresponding weight."
+															description: "podAffinityTerm is a pod affinity term, associated with the corresponding weight. required."
 															properties: {
 																labelSelector: {
 																	description: """
-																		A label query over a set of resources, in this case pods.
+																		labelSelector is a label query over a set of resources, in this case pods.
 																		If it's null, this PodAffinityTerm matches with no Pods.
 																		"""
 																	properties: {
@@ -21743,7 +22488,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																matchLabelKeys: {
 																	description: """
-																		MatchLabelKeys is a set of pod label keys to select which pods will
+																		matchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -21758,7 +22503,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																mismatchLabelKeys: {
 																	description: """
-																		MismatchLabelKeys is a set of pod label keys to select which pods will
+																		mismatchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -21773,7 +22518,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																namespaceSelector: {
 																	description: """
-																		A label query over the set of namespaces that the term applies to.
+																		namespaceSelector is a label query over the set of namespaces that the term applies to.
 																		The term is applied to the union of the namespaces selected by this field
 																		and the ones listed in the namespaces field.
 																		null selector and null or empty namespaces list means "this pod's namespace".
@@ -21846,6 +22591,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																topologyKey: {
 																	description: """
+																		topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																		This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																		the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																		whose value of the label with key topologyKey matches that of any node on which any of the
@@ -21878,7 +22624,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											}
 											requiredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													If the affinity requirements specified by this field are not met at
+													requiredDuringSchedulingIgnoredDuringExecution specifies that if the affinity requirements specified by this field are not met at
 													scheduling time, the pod will not be scheduled onto the node.
 													If the affinity requirements specified by this field cease to be met
 													at some point during pod execution (e.g. due to a pod label update), the
@@ -21898,7 +22644,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: {
 														labelSelector: {
 															description: """
-																A label query over a set of resources, in this case pods.
+																labelSelector is a label query over a set of resources, in this case pods.
 																If it's null, this PodAffinityTerm matches with no Pods.
 																"""
 															properties: {
@@ -21957,7 +22703,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														matchLabelKeys: {
 															description: """
-																MatchLabelKeys is a set of pod label keys to select which pods will
+																matchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -21972,7 +22718,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														mismatchLabelKeys: {
 															description: """
-																MismatchLabelKeys is a set of pod label keys to select which pods will
+																mismatchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -21987,7 +22733,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														namespaceSelector: {
 															description: """
-																A label query over the set of namespaces that the term applies to.
+																namespaceSelector is a label query over the set of namespaces that the term applies to.
 																The term is applied to the union of the namespaces selected by this field
 																and the ones listed in the namespaces field.
 																null selector and null or empty namespaces list means "this pod's namespace".
@@ -22060,6 +22806,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														topologyKey: {
 															description: """
+																topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																whose value of the label with key topologyKey matches that of any node on which any of the
@@ -22079,11 +22826,11 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										type: "object"
 									}
 									podAntiAffinity: {
-										description: "Describes pod anti-affinity scheduling rules (e.g. avoid putting this pod in the same node, zone, etc. as some other pod(s))."
+										description: "podAntiAffinity describes pod anti-affinity scheduling rules (e.g. avoid putting this pod in the same node, zone, etc. as some other pod(s))."
 										properties: {
 											preferredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													The scheduler will prefer to schedule pods to nodes that satisfy
+													preferredDuringSchedulingIgnoredDuringExecution specifies that the scheduler will prefer to schedule pods to nodes that satisfy
 													the anti-affinity expressions specified by this field, but it may choose
 													a node that violates one or more of the expressions. The node that is
 													most preferred is the one with the greatest sum of weights, i.e.
@@ -22097,11 +22844,11 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													description: "The weights of all of the matched WeightedPodAffinityTerm fields are added per-node to find the most preferred node(s)"
 													properties: {
 														podAffinityTerm: {
-															description: "Required. A pod affinity term, associated with the corresponding weight."
+															description: "podAffinityTerm is a pod affinity term, associated with the corresponding weight. required."
 															properties: {
 																labelSelector: {
 																	description: """
-																		A label query over a set of resources, in this case pods.
+																		labelSelector is a label query over a set of resources, in this case pods.
 																		If it's null, this PodAffinityTerm matches with no Pods.
 																		"""
 																	properties: {
@@ -22160,7 +22907,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																matchLabelKeys: {
 																	description: """
-																		MatchLabelKeys is a set of pod label keys to select which pods will
+																		matchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -22175,7 +22922,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																mismatchLabelKeys: {
 																	description: """
-																		MismatchLabelKeys is a set of pod label keys to select which pods will
+																		mismatchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -22190,7 +22937,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																namespaceSelector: {
 																	description: """
-																		A label query over the set of namespaces that the term applies to.
+																		namespaceSelector is a label query over the set of namespaces that the term applies to.
 																		The term is applied to the union of the namespaces selected by this field
 																		and the ones listed in the namespaces field.
 																		null selector and null or empty namespaces list means "this pod's namespace".
@@ -22263,6 +23010,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																topologyKey: {
 																	description: """
+																		topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																		This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																		the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																		whose value of the label with key topologyKey matches that of any node on which any of the
@@ -22295,7 +23043,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											}
 											requiredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													If the anti-affinity requirements specified by this field are not met at
+													requiredDuringSchedulingIgnoredDuringExecution specifies that if the anti-affinity requirements specified by this field are not met at
 													scheduling time, the pod will not be scheduled onto the node.
 													If the anti-affinity requirements specified by this field cease to be met
 													at some point during pod execution (e.g. due to a pod label update), the
@@ -22315,7 +23063,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: {
 														labelSelector: {
 															description: """
-																A label query over a set of resources, in this case pods.
+																labelSelector is a label query over a set of resources, in this case pods.
 																If it's null, this PodAffinityTerm matches with no Pods.
 																"""
 															properties: {
@@ -22374,7 +23122,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														matchLabelKeys: {
 															description: """
-																MatchLabelKeys is a set of pod label keys to select which pods will
+																matchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -22389,7 +23137,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														mismatchLabelKeys: {
 															description: """
-																MismatchLabelKeys is a set of pod label keys to select which pods will
+																mismatchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -22404,7 +23152,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														namespaceSelector: {
 															description: """
-																A label query over the set of namespaces that the term applies to.
+																namespaceSelector is a label query over the set of namespaces that the term applies to.
 																The term is applied to the union of the namespaces selected by this field
 																and the ones listed in the namespaces field.
 																null selector and null or empty namespaces list means "this pod's namespace".
@@ -22477,6 +23225,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														topologyKey: {
 															description: """
+																topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																whose value of the label with key topologyKey matches that of any node on which any of the
@@ -22522,7 +23271,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 								properties: {
 									allowPrivilegeEscalation: {
 										description: """
-											AllowPrivilegeEscalation controls whether a process can gain more
+											allowPrivilegeEscalation controls whether a process can gain more
 											privileges than its parent process. This bool directly controls if
 											the no_new_privs flag will be set on the container process.
 											AllowPrivilegeEscalation is true always when the container is:
@@ -22564,13 +23313,13 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									capabilities: {
 										description: """
-											The capabilities to add/drop when running containers.
+											capabilities is the capabilities to add/drop when running containers.
 											Defaults to the default set of capabilities granted by the container runtime.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
 										properties: {
 											add: {
-												description: "Added capabilities"
+												description: "add lists the capabilities to add to the container."
 												items: {
 													description: "Capability represent POSIX capabilities type"
 													type:        "string"
@@ -22579,7 +23328,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												"x-kubernetes-list-type": "atomic"
 											}
 											drop: {
-												description: "Removed capabilities"
+												description: "drop lists the capabilities to remove from the container."
 												items: {
 													description: "Capability represent POSIX capabilities type"
 													type:        "string"
@@ -22590,9 +23339,31 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										type: "object"
 									}
+									cgroupOptions: {
+										description: """
+											cgroupOptions holds the cgroup options for this container.
+											If mountMode is specified, the scheduler only places the pod on a node
+											whose status.declaredFeatures includes CgroupOptions.
+											(Alpha) This field requires the CgroupOptions feature gate to be enabled.
+											This field cannot be set for ephemeral containers or when spec.os.name is windows.
+											"""
+										properties: mountMode: {
+											description: """
+												mountMode controls how the cgroup filesystem is mounted in the container.
+												Valid values are "ReadOnly" and "ReadWrite". If not specified, the
+												container runtime's default mount mode is used.
+												The kubelet refuses to create a container with an unrecognized value.
+												"ReadOnly" cannot be set when the container's privileged field is true.
+												"ReadWrite" cannot be set when spec.hostNetwork is true and
+												spec.hostUsers is false.
+												"""
+											type: "string"
+										}
+										type: "object"
+									}
 									privileged: {
 										description: """
-											Run container in privileged mode.
+											privileged indicates whether to run container in privileged mode.
 											Processes in privileged containers are essentially equivalent to root on the host.
 											Defaults to false.
 											Note that this field cannot be set when spec.os.name is windows.
@@ -22610,7 +23381,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									readOnlyRootFilesystem: {
 										description: """
-											Whether this container has a read-only root filesystem.
+											readOnlyRootFilesystem indicates whether this container has a read-only root filesystem.
 											Default is false.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
@@ -22618,7 +23389,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									runAsGroup: {
 										description: """
-											The GID to run the entrypoint of the container process.
+											runAsGroup is the GID to run the entrypoint of the container process.
 											Uses runtime default if unset.
 											May also be set in PodSecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -22629,7 +23400,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									runAsNonRoot: {
 										description: """
-											Indicates that the container must run as a non-root user.
+											runAsNonRoot indicates that the container must run as a non-root user.
 											If true, the Kubelet will validate the image at runtime to ensure that it
 											does not run as UID 0 (root) and fail to start the container if it does.
 											If unset or false, no such validation will be performed.
@@ -22640,7 +23411,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									runAsUser: {
 										description: """
-											The UID to run the entrypoint of the container process.
+											runAsUser is the UID to run the entrypoint of the container process.
 											Defaults to user specified in image metadata if unspecified.
 											May also be set in PodSecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -22651,7 +23422,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									seLinuxOptions: {
 										description: """
-											The SELinux context to be applied to the container.
+											seLinuxOptions is the SELinux context to be applied to the container.
 											If unspecified, the container runtime will allocate a random SELinux context for each
 											container.  May also be set in PodSecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -22659,19 +23430,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											"""
 										properties: {
 											level: {
-												description: "Level is SELinux level label that applies to the container."
+												description: "level is SELinux level label that applies to the container."
 												type:        "string"
 											}
 											role: {
-												description: "Role is a SELinux role label that applies to the container."
+												description: "role is a SELinux role label that applies to the container."
 												type:        "string"
 											}
 											type: {
-												description: "Type is a SELinux type label that applies to the container."
+												description: "type is a SELinux type label that applies to the container."
 												type:        "string"
 											}
 											user: {
-												description: "User is a SELinux user label that applies to the container."
+												description: "user is a SELinux user label that applies to the container."
 												type:        "string"
 											}
 										}
@@ -22679,7 +23450,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									seccompProfile: {
 										description: """
-											The seccomp options to use by this container. If seccomp options are
+											seccompProfile is the seccomp options to use by this container. If seccomp options are
 											provided at both the pod & container level, the container options
 											override the pod options.
 											Note that this field cannot be set when spec.os.name is windows.
@@ -22694,6 +23465,64 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													"""
 												type: "string"
 											}
+											oci: {
+												description: """
+													oci specifies a seccomp profile stored as an artifact in an OCI registry.
+													The container runtime merges the profile with a base profile, so the
+													effective profile permits an operation only if both permit it.
+													Must be set if type is "OCI". Must NOT be set for any other type.
+													This is an alpha field and requires enabling the SecurityProfileOCI feature gate.
+													"""
+												properties: {
+													baseProfile: {
+														description: """
+															baseProfile optionally specifies the base profile that the container
+															runtime merges with the OCI profile. The effective profile permits an
+															operation only if both permit it. When omitted, the container runtime
+															default profile is the base; a Localhost base profile takes its place.
+															"""
+														properties: {
+															localhostProfile: {
+																description: """
+																	localhostProfile indicates a base profile defined in a file on the node
+																	should be used. The profile must be preconfigured on the node to work.
+																	Must be a non-empty descending path, relative to the kubelet's configured seccomp profile location,
+																	of at most 4096 characters.
+																	Must be set if type is "Localhost". Must NOT be set for any other type.
+																	"""
+																type: "string"
+															}
+															type: {
+																description: """
+																	type indicates which kind of base profile will be applied.
+																	Valid options are:
+
+																	Localhost - a profile defined in a file on the node should be used.
+																	RuntimeDefault - the container runtime default profile should be used.
+																	"""
+																type: "string"
+															}
+														}
+														required: ["type"]
+														type:     "object"
+													}
+													ref: {
+														description: """
+															ref is the OCI reference of the profile.
+															It must be a digest-pinned reference in canonical form,
+															registry/repository@<algorithm>:<digest>, with the registry spelled out
+															(for example docker.io/library/profile, not profile or docker.io/profile).
+															Tags are rejected. The digest algorithm must be sha256, sha384, or sha512.
+															The maximum length is 1024 characters.
+															Pull secrets are assembled in the same way as for the container image by
+															looking up node credentials, service account image pull secrets, and pod spec image pull secrets.
+															"""
+														type: "string"
+													}
+												}
+												required: ["ref"]
+												type:     "object"
+											}
 											type: {
 												description: """
 													type indicates which kind of seccomp profile will be applied.
@@ -22702,6 +23531,10 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													Localhost - a profile defined in a file on the node should be used.
 													RuntimeDefault - the container runtime default profile should be used.
 													Unconfined - no profile should be applied.
+													OCI - a profile pulled from an OCI registry should be used, merged with a
+													base profile (see oci.baseProfile). Privileged containers cannot use it,
+													whether it is set on the container or inherited from the pod. This is an
+													alpha value and requires enabling the SecurityProfileOCI feature gate.
 													"""
 												type: "string"
 											}
@@ -22711,7 +23544,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									windowsOptions: {
 										description: """
-											The Windows specific settings applied to all containers.
+											windowsOptions is the Windows specific settings applied to all containers.
 											If unspecified, the options from the PodSecurityContext will be used.
 											If set in both SecurityContext and PodSecurityContext, the value specified in SecurityContext takes precedence.
 											Note that this field cannot be set when spec.os.name is linux.
@@ -22719,19 +23552,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										properties: {
 											gmsaCredentialSpec: {
 												description: """
-													GMSACredentialSpec is where the GMSA admission webhook
+													gmsaCredentialSpec is where the GMSA admission webhook
 													(https://github.com/kubernetes-sigs/windows-gmsa) inlines the contents of the
 													GMSA credential spec named by the GMSACredentialSpecName field.
 													"""
 												type: "string"
 											}
 											gmsaCredentialSpecName: {
-												description: "GMSACredentialSpecName is the name of the GMSA credential spec to use."
+												description: "gmsaCredentialSpecName is the name of the GMSA credential spec to use."
 												type:        "string"
 											}
 											hostProcess: {
 												description: """
-													HostProcess determines if a container should be run as a 'Host Process' container.
+													hostProcess determines if a container should be run as a 'Host Process' container.
 													All of a Pod's containers must have the same effective HostProcess value
 													(it is not allowed to have a mix of HostProcess containers and non-HostProcess containers).
 													In addition, if HostProcess is true then HostNetwork must also be set to true.
@@ -22740,7 +23573,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											}
 											runAsUserName: {
 												description: """
-													The UserName in Windows to run the entrypoint of the container process.
+													runAsUserName is the UserName in Windows to run the entrypoint of the container process.
 													Defaults to the user specified in image metadata if unspecified.
 													May also be set in PodSecurityContext. If set in both SecurityContext and
 													PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -22775,14 +23608,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									properties: {
 										name: {
 											description: """
-												Name of the environment variable.
+												name is the name of the environment variable.
 												May consist of any printable ASCII characters except '='.
 												"""
 											type: "string"
 										}
 										value: {
 											description: """
-												Variable references $(VAR_NAME) are expanded
+												value is the value of the environment variable. Variable references $(VAR_NAME) are expanded
 												using the previously defined environment variables in the container and
 												any service environment variables. If a variable cannot be resolved,
 												the reference in the input string will be unchanged. Double $$ are reduced
@@ -22795,14 +23628,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											type: "string"
 										}
 										valueFrom: {
-											description: "Source for the environment variable's value. Cannot be used if value is not empty."
+											description: "valueFrom is the source for the environment variable's value. Cannot be used if value is not empty."
 											properties: {
 												configMapKeyRef: {
-													description: "Selects a key of a ConfigMap."
+													description: "configMapKeyRef selects a key of a ConfigMap."
 													properties: {
 														key: {
 															description: """
-																The key to select from the ConfigMap's Data field.
+																key is the key to select from the ConfigMap's Data field.
 																Keys in the BinaryData field are not currently propagated to container env vars.
 																"""
 															type: "string"
@@ -22810,7 +23643,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														name: {
 															default: ""
 															description: """
-																Name of the referent.
+																name of the referent.
 																This field is effectively required, but due to backwards compatibility is
 																allowed to be empty. Instances of this type with an empty value here are
 																almost certainly wrong.
@@ -22819,7 +23652,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															type: "string"
 														}
 														optional: {
-															description: "Specify whether the ConfigMap or its key must be defined"
+															description: "optional specifies whether the ConfigMap or its key must be defined"
 															type:        "boolean"
 														}
 													}
@@ -22829,16 +23662,16 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												fieldRef: {
 													description: """
-														Selects a field of the pod: supports metadata.name, metadata.namespace, `metadata.labels['<KEY>']`, `metadata.annotations['<KEY>']`,
+														fieldRef selects a field of the pod: supports metadata.name, metadata.namespace, `metadata.labels['<KEY>']`, `metadata.annotations['<KEY>']`,
 														spec.nodeName, spec.serviceAccountName, status.hostIP, status.podIP, status.podIPs.
 														"""
 													properties: {
 														apiVersion: {
-															description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+															description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 															type:        "string"
 														}
 														fieldPath: {
-															description: "Path of the field to select in the specified API version."
+															description: "fieldPath is the path of the field to select in the specified API version."
 															type:        "string"
 														}
 													}
@@ -22848,13 +23681,13 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												fileKeyRef: {
 													description: """
-														FileKeyRef selects a key of the env file.
+														fileKeyRef selects a key of the env file.
 														Requires the EnvFiles feature gate to be enabled.
 														"""
 													properties: {
 														key: {
 															description: """
-																The key within the env file. An invalid key will prevent the pod from starting.
+																key is the key within the env file. An invalid key will prevent the pod from starting.
 																The keys defined within a source may consist of any printable ASCII characters except '='.
 																During Alpha stage of the EnvFiles feature gate, the key size is limited to 128 characters.
 																"""
@@ -22863,7 +23696,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														optional: {
 															default: false
 															description: """
-																Specify whether the file or its key must be defined. If the file or key
+																optional specifies whether the file or its key must be defined. If the file or key
 																does not exist, then the env var is not published.
 																If optional is set to true and the specified key does not exist,
 																the environment variable will not be set in the Pod's containers.
@@ -22875,13 +23708,13 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														path: {
 															description: """
-																The path within the volume from which to select the file.
+																path is the path within the volume from which to select the file.
 																Must be relative and may not contain the '..' path or start with '..'.
 																"""
 															type: "string"
 														}
 														volumeName: {
-															description: "The name of the volume mount containing the env file."
+															description: "volumeName is the name of the volume mount containing the env file."
 															type:        "string"
 														}
 													}
@@ -22895,12 +23728,12 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												resourceFieldRef: {
 													description: """
-														Selects a resource of the container: only resources limits and requests
+														resourceFieldRef selects a resource of the container: only resources limits and requests
 														(limits.cpu, limits.memory, limits.ephemeral-storage, requests.cpu, requests.memory and requests.ephemeral-storage) are currently supported.
 														"""
 													properties: {
 														containerName: {
-															description: "Container name: required for volumes, optional for env vars"
+															description: "containerName is the name of the container: required for volumes, optional for env vars"
 															type:        "string"
 														}
 														divisor: {
@@ -22909,12 +23742,15 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															}, {
 																type: "string"
 															}]
-															description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+															description: """
+																divisor optionally indicates how the resource from the container should be scaled.
+																If unset or 0, the resource is not scaled (divisor is treated as 1).
+																"""
 															pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 															"x-kubernetes-int-or-string": true
 														}
 														resource: {
-															description: "Required: resource to select"
+															description: "resource is the resource to select"
 															type:        "string"
 														}
 													}
@@ -22923,16 +23759,16 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													"x-kubernetes-map-type": "atomic"
 												}
 												secretKeyRef: {
-													description: "Selects a key of a secret in the pod's namespace"
+													description: "secretKeyRef selects a key of a secret in the pod's namespace"
 													properties: {
 														key: {
-															description: "The key of the secret to select from.  Must be a valid secret key."
+															description: "key is the key of the secret to select from.  Must be a valid secret key."
 															type:        "string"
 														}
 														name: {
 															default: ""
 															description: """
-																Name of the referent.
+																name of the referent.
 																This field is effectively required, but due to backwards compatibility is
 																allowed to be empty. Instances of this type with an empty value here are
 																almost certainly wrong.
@@ -22941,7 +23777,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															type: "string"
 														}
 														optional: {
-															description: "Specify whether the Secret or its key must be defined"
+															description: "optional specifies whether the Secret or its key must be defined"
 															type:        "boolean"
 														}
 													}
@@ -22971,13 +23807,13 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										"""
 									properties: {
 										hostnames: {
-											description: "Hostnames for the above IP address."
+											description: "hostnames for the above IP address."
 											items: type: "string"
 											type:                     "array"
 											"x-kubernetes-list-type": "atomic"
 										}
 										ip: {
-											description: "IP address of the host file entry."
+											description: "ip address of the host file entry."
 											type:        "string"
 										}
 									}
@@ -23008,7 +23844,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									properties: name: {
 										default: ""
 										description: """
-											Name of the referent.
+											name of the referent.
 											This field is effectively required, but due to backwards compatibility is
 											allowed to be empty. Instances of this type with an empty value here are
 											almost certainly wrong.
@@ -23028,7 +23864,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									properties: {
 										args: {
 											description: """
-												Arguments to the entrypoint.
+												args are the arguments to the entrypoint.
 												The container image's CMD is used if this is not provided.
 												Variable references $(VAR_NAME) are expanded using the container's environment. If a variable
 												cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced
@@ -23043,7 +23879,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										command: {
 											description: """
-												Entrypoint array. Not executed within a shell.
+												command is the entrypoint array. Not executed within a shell.
 												The container image's ENTRYPOINT is used if this is not provided.
 												Variable references $(VAR_NAME) are expanded using the container's environment. If a variable
 												cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced
@@ -23058,7 +23894,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										env: {
 											description: """
-												List of environment variables to set in the container.
+												env is the list of environment variables to set in the container.
 												Cannot be updated.
 												"""
 											items: {
@@ -23066,14 +23902,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: {
 													name: {
 														description: """
-															Name of the environment variable.
+															name is the name of the environment variable.
 															May consist of any printable ASCII characters except '='.
 															"""
 														type: "string"
 													}
 													value: {
 														description: """
-															Variable references $(VAR_NAME) are expanded
+															value is the value of the environment variable. Variable references $(VAR_NAME) are expanded
 															using the previously defined environment variables in the container and
 															any service environment variables. If a variable cannot be resolved,
 															the reference in the input string will be unchanged. Double $$ are reduced
@@ -23086,14 +23922,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														type: "string"
 													}
 													valueFrom: {
-														description: "Source for the environment variable's value. Cannot be used if value is not empty."
+														description: "valueFrom is the source for the environment variable's value. Cannot be used if value is not empty."
 														properties: {
 															configMapKeyRef: {
-																description: "Selects a key of a ConfigMap."
+																description: "configMapKeyRef selects a key of a ConfigMap."
 																properties: {
 																	key: {
 																		description: """
-																			The key to select from the ConfigMap's Data field.
+																			key is the key to select from the ConfigMap's Data field.
 																			Keys in the BinaryData field are not currently propagated to container env vars.
 																			"""
 																		type: "string"
@@ -23101,7 +23937,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -23110,7 +23946,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		type: "string"
 																	}
 																	optional: {
-																		description: "Specify whether the ConfigMap or its key must be defined"
+																		description: "optional specifies whether the ConfigMap or its key must be defined"
 																		type:        "boolean"
 																	}
 																}
@@ -23120,16 +23956,16 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															}
 															fieldRef: {
 																description: """
-																	Selects a field of the pod: supports metadata.name, metadata.namespace, `metadata.labels['<KEY>']`, `metadata.annotations['<KEY>']`,
+																	fieldRef selects a field of the pod: supports metadata.name, metadata.namespace, `metadata.labels['<KEY>']`, `metadata.annotations['<KEY>']`,
 																	spec.nodeName, spec.serviceAccountName, status.hostIP, status.podIP, status.podIPs.
 																	"""
 																properties: {
 																	apiVersion: {
-																		description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+																		description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 																		type:        "string"
 																	}
 																	fieldPath: {
-																		description: "Path of the field to select in the specified API version."
+																		description: "fieldPath is the path of the field to select in the specified API version."
 																		type:        "string"
 																	}
 																}
@@ -23139,13 +23975,13 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															}
 															fileKeyRef: {
 																description: """
-																	FileKeyRef selects a key of the env file.
+																	fileKeyRef selects a key of the env file.
 																	Requires the EnvFiles feature gate to be enabled.
 																	"""
 																properties: {
 																	key: {
 																		description: """
-																			The key within the env file. An invalid key will prevent the pod from starting.
+																			key is the key within the env file. An invalid key will prevent the pod from starting.
 																			The keys defined within a source may consist of any printable ASCII characters except '='.
 																			During Alpha stage of the EnvFiles feature gate, the key size is limited to 128 characters.
 																			"""
@@ -23154,7 +23990,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	optional: {
 																		default: false
 																		description: """
-																			Specify whether the file or its key must be defined. If the file or key
+																			optional specifies whether the file or its key must be defined. If the file or key
 																			does not exist, then the env var is not published.
 																			If optional is set to true and the specified key does not exist,
 																			the environment variable will not be set in the Pod's containers.
@@ -23166,13 +24002,13 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	}
 																	path: {
 																		description: """
-																			The path within the volume from which to select the file.
+																			path is the path within the volume from which to select the file.
 																			Must be relative and may not contain the '..' path or start with '..'.
 																			"""
 																		type: "string"
 																	}
 																	volumeName: {
-																		description: "The name of the volume mount containing the env file."
+																		description: "volumeName is the name of the volume mount containing the env file."
 																		type:        "string"
 																	}
 																}
@@ -23186,12 +24022,12 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															}
 															resourceFieldRef: {
 																description: """
-																	Selects a resource of the container: only resources limits and requests
+																	resourceFieldRef selects a resource of the container: only resources limits and requests
 																	(limits.cpu, limits.memory, limits.ephemeral-storage, requests.cpu, requests.memory and requests.ephemeral-storage) are currently supported.
 																	"""
 																properties: {
 																	containerName: {
-																		description: "Container name: required for volumes, optional for env vars"
+																		description: "containerName is the name of the container: required for volumes, optional for env vars"
 																		type:        "string"
 																	}
 																	divisor: {
@@ -23200,12 +24036,15 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		}, {
 																			type: "string"
 																		}]
-																		description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+																		description: """
+																			divisor optionally indicates how the resource from the container should be scaled.
+																			If unset or 0, the resource is not scaled (divisor is treated as 1).
+																			"""
 																		pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 																		"x-kubernetes-int-or-string": true
 																	}
 																	resource: {
-																		description: "Required: resource to select"
+																		description: "resource is the resource to select"
 																		type:        "string"
 																	}
 																}
@@ -23214,16 +24053,16 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																"x-kubernetes-map-type": "atomic"
 															}
 															secretKeyRef: {
-																description: "Selects a key of a secret in the pod's namespace"
+																description: "secretKeyRef selects a key of a secret in the pod's namespace"
 																properties: {
 																	key: {
-																		description: "The key of the secret to select from.  Must be a valid secret key."
+																		description: "key is the key of the secret to select from.  Must be a valid secret key."
 																		type:        "string"
 																	}
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -23232,7 +24071,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		type: "string"
 																	}
 																	optional: {
-																		description: "Specify whether the Secret or its key must be defined"
+																		description: "optional specifies whether the Secret or its key must be defined"
 																		type:        "boolean"
 																	}
 																}
@@ -23253,7 +24092,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										envFrom: {
 											description: """
-												List of sources to populate environment variables in the container.
+												envFrom is the list of sources to populate environment variables in the container.
 												The keys defined within a source may consist of any printable ASCII characters except '='.
 												When a key exists in multiple
 												sources, the value associated with the last source will take precedence.
@@ -23264,12 +24103,12 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												description: "EnvFromSource represents the source of a set of ConfigMaps or Secrets"
 												properties: {
 													configMapRef: {
-														description: "The ConfigMap to select from"
+														description: "configMapRef is the ConfigMap to select from"
 														properties: {
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -23278,7 +24117,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the ConfigMap must be defined"
+																description: "optional specifies whether the ConfigMap must be defined"
 																type:        "boolean"
 															}
 														}
@@ -23287,18 +24126,18 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													}
 													prefix: {
 														description: """
-															Optional text to prepend to the name of each environment variable.
+															prefix is the text to prepend to the name of each environment variable.
 															May consist of any printable ASCII characters except '='.
 															"""
 														type: "string"
 													}
 													secretRef: {
-														description: "The Secret to select from"
+														description: "secretRef is the Secret to select from"
 														properties: {
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -23307,7 +24146,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret must be defined"
+																description: "optional specifies whether the Secret must be defined"
 																type:        "boolean"
 															}
 														}
@@ -23320,9 +24159,27 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											type:                     "array"
 											"x-kubernetes-list-type": "atomic"
 										}
+										hostCgroupNamespace: {
+											description: """
+												hostCgroupNamespace specifies whether the container uses the host's cgroup namespace.
+												If true, the container shares the cgroup namespace with the host, so cgroups
+												other than the container's own cgroup are visible to the container.
+												If false, a new cgroup namespace rooted at the container's own cgroup is created
+												for the container.
+												If unset, the container runtime selects the behavior.
+												Must not be set to true when the pod uses user namespaces (spec.hostUsers is false).
+												Must not be set to true with securityContext.cgroupOptions.mountMode set to ReadWrite,
+												unless securityContext.privileged is true.
+												Must not be set when spec.os.name is windows.
+												The runtime handler must support cgroup namespaces, otherwise the container will
+												fail to start.
+												Cannot be updated.
+												"""
+											type: "boolean"
+										}
 										image: {
 											description: """
-												Container image name.
+												image is the container image name.
 												More info: https://kubernetes.io/docs/concepts/containers/images
 												This field is optional to allow higher level config management to default or override
 												container images in workload controllers like Deployments and StatefulSets.
@@ -23331,7 +24188,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										imagePullPolicy: {
 											description: """
-												Image pull policy.
+												imagePullPolicy is the image pull policy.
 												One of Always, Never, IfNotPresent.
 												Defaults to Always if :latest tag is specified, or IfNotPresent otherwise.
 												Cannot be updated.
@@ -23341,23 +24198,23 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										lifecycle: {
 											description: """
-												Actions that the management system should take in response to container lifecycle events.
+												lifecycle are the actions that the management system should take in response to container lifecycle events.
 												Cannot be updated.
 												"""
 											properties: {
 												postStart: {
 													description: """
-														PostStart is called immediately after a container is created. If the handler fails,
+														postStart is called immediately after a container is created. If the handler fails,
 														the container is terminated and restarted according to its restart policy.
 														Other management of the container blocks until the hook completes.
 														More info: https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/#container-hooks
 														"""
 													properties: {
 														exec: {
-															description: "Exec specifies a command to execute in the container."
+															description: "exec specifies a command to execute in the container."
 															properties: command: {
 																description: """
-																	Command is the command line to execute inside the container, the working directory for the
+																	command is the command line to execute inside the container, the working directory for the
 																	command  is root ('/') in the container's filesystem. The command is simply exec'd, it is
 																	not run inside a shell, so traditional shell instructions ('|', etc) won't work. To use
 																	a shell, you need to explicitly call out to that shell.
@@ -23370,29 +24227,29 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															type: "object"
 														}
 														httpGet: {
-															description: "HTTPGet specifies an HTTP GET request to perform."
+															description: "httpGet specifies an HTTP GET request to perform."
 															properties: {
 																host: {
 																	description: """
-																		Host name to connect to, defaults to the pod IP. You probably want to set
+																		host is the host name to connect to, defaults to the pod IP. You probably want to set
 																		"Host" in httpHeaders instead.
 																		"""
 																	type: "string"
 																}
 																httpHeaders: {
-																	description: "Custom headers to set in the request. HTTP allows repeated headers."
+																	description: "httpHeaders are the custom headers to set in the request. HTTP allows repeated headers."
 																	items: {
 																		description: "HTTPHeader describes a custom header to be used in HTTP probes"
 																		properties: {
 																			name: {
 																				description: """
-																					The header field name.
+																					name is the header field name.
 																					This will be canonicalized upon output, so case-variant names will be understood as the same header.
 																					"""
 																				type: "string"
 																			}
 																			value: {
-																				description: "The header field value"
+																				description: "value is the header field value"
 																				type:        "string"
 																			}
 																		}
@@ -23406,7 +24263,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	"x-kubernetes-list-type": "atomic"
 																}
 																path: {
-																	description: "Path to access on the HTTP server."
+																	description: "path is the path to access on the HTTP server."
 																	type:        "string"
 																}
 																port: {
@@ -23416,7 +24273,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		type: "string"
 																	}]
 																	description: """
-																		Name or number of the port to access on the container.
+																		port is the name or number of the port to access on the container.
 																		Number must be in the range 1 to 65535.
 																		Name must be an IANA_SVC_NAME.
 																		"""
@@ -23424,14 +24281,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																protocol: {
 																	description: """
-																		Protocol selects the wire protocol for the probe connection.
+																		protocol selects the wire protocol for the probe connection.
 																		Nil defaults to HTTP/1.1.
 																		"""
 																	type: "string"
 																}
 																scheme: {
 																	description: """
-																		Scheme to use for connecting to the host.
+																		scheme is the scheme to use for connecting to the host.
 																		Defaults to HTTP.
 																		"""
 																	type: "string"
@@ -23441,9 +24298,9 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															type:     "object"
 														}
 														sleep: {
-															description: "Sleep represents a duration that the container should sleep."
+															description: "sleep represents a duration that the container should sleep."
 															properties: seconds: {
-																description: "Seconds is the number of seconds to sleep."
+																description: "seconds is the number of seconds to sleep."
 																format:      "int64"
 																type:        "integer"
 															}
@@ -23452,13 +24309,13 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														tcpSocket: {
 															description: """
-																Deprecated. TCPSocket is NOT supported as a LifecycleHandler and kept
+																tcpSocket is NOT supported as a LifecycleHandler and kept
 																for backward compatibility. There is no validation of this field and
-																lifecycle hooks will fail at runtime when it is specified.
+																lifecycle hooks will fail at runtime when it is specified. Deprecated.
 																"""
 															properties: {
 																host: {
-																	description: "Optional: Host name to connect to, defaults to the pod IP."
+																	description: "host is the optional host name to connect to, defaults to the pod IP."
 																	type:        "string"
 																}
 																port: {
@@ -23468,7 +24325,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		type: "string"
 																	}]
 																	description: """
-																		Number or name of the port to access on the container.
+																		port is the number or name of the port to access on the container.
 																		Number must be in the range 1 to 65535.
 																		Name must be an IANA_SVC_NAME.
 																		"""
@@ -23483,7 +24340,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												preStop: {
 													description: """
-														PreStop is called immediately before a container is terminated due to an
+														preStop is called immediately before a container is terminated due to an
 														API request or management event such as liveness/startup probe failure,
 														preemption, resource contention, etc. The handler is not called if the
 														container crashes or exits. The Pod's termination grace period countdown begins before the
@@ -23495,10 +24352,10 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														"""
 													properties: {
 														exec: {
-															description: "Exec specifies a command to execute in the container."
+															description: "exec specifies a command to execute in the container."
 															properties: command: {
 																description: """
-																	Command is the command line to execute inside the container, the working directory for the
+																	command is the command line to execute inside the container, the working directory for the
 																	command  is root ('/') in the container's filesystem. The command is simply exec'd, it is
 																	not run inside a shell, so traditional shell instructions ('|', etc) won't work. To use
 																	a shell, you need to explicitly call out to that shell.
@@ -23511,29 +24368,29 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															type: "object"
 														}
 														httpGet: {
-															description: "HTTPGet specifies an HTTP GET request to perform."
+															description: "httpGet specifies an HTTP GET request to perform."
 															properties: {
 																host: {
 																	description: """
-																		Host name to connect to, defaults to the pod IP. You probably want to set
+																		host is the host name to connect to, defaults to the pod IP. You probably want to set
 																		"Host" in httpHeaders instead.
 																		"""
 																	type: "string"
 																}
 																httpHeaders: {
-																	description: "Custom headers to set in the request. HTTP allows repeated headers."
+																	description: "httpHeaders are the custom headers to set in the request. HTTP allows repeated headers."
 																	items: {
 																		description: "HTTPHeader describes a custom header to be used in HTTP probes"
 																		properties: {
 																			name: {
 																				description: """
-																					The header field name.
+																					name is the header field name.
 																					This will be canonicalized upon output, so case-variant names will be understood as the same header.
 																					"""
 																				type: "string"
 																			}
 																			value: {
-																				description: "The header field value"
+																				description: "value is the header field value"
 																				type:        "string"
 																			}
 																		}
@@ -23547,7 +24404,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	"x-kubernetes-list-type": "atomic"
 																}
 																path: {
-																	description: "Path to access on the HTTP server."
+																	description: "path is the path to access on the HTTP server."
 																	type:        "string"
 																}
 																port: {
@@ -23557,7 +24414,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		type: "string"
 																	}]
 																	description: """
-																		Name or number of the port to access on the container.
+																		port is the name or number of the port to access on the container.
 																		Number must be in the range 1 to 65535.
 																		Name must be an IANA_SVC_NAME.
 																		"""
@@ -23565,14 +24422,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																protocol: {
 																	description: """
-																		Protocol selects the wire protocol for the probe connection.
+																		protocol selects the wire protocol for the probe connection.
 																		Nil defaults to HTTP/1.1.
 																		"""
 																	type: "string"
 																}
 																scheme: {
 																	description: """
-																		Scheme to use for connecting to the host.
+																		scheme is the scheme to use for connecting to the host.
 																		Defaults to HTTP.
 																		"""
 																	type: "string"
@@ -23582,9 +24439,9 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															type:     "object"
 														}
 														sleep: {
-															description: "Sleep represents a duration that the container should sleep."
+															description: "sleep represents a duration that the container should sleep."
 															properties: seconds: {
-																description: "Seconds is the number of seconds to sleep."
+																description: "seconds is the number of seconds to sleep."
 																format:      "int64"
 																type:        "integer"
 															}
@@ -23593,13 +24450,13 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														tcpSocket: {
 															description: """
-																Deprecated. TCPSocket is NOT supported as a LifecycleHandler and kept
+																tcpSocket is NOT supported as a LifecycleHandler and kept
 																for backward compatibility. There is no validation of this field and
-																lifecycle hooks will fail at runtime when it is specified.
+																lifecycle hooks will fail at runtime when it is specified. Deprecated.
 																"""
 															properties: {
 																host: {
-																	description: "Optional: Host name to connect to, defaults to the pod IP."
+																	description: "host is the optional host name to connect to, defaults to the pod IP."
 																	type:        "string"
 																}
 																port: {
@@ -23609,7 +24466,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		type: "string"
 																	}]
 																	description: """
-																		Number or name of the port to access on the container.
+																		port is the number or name of the port to access on the container.
 																		Number must be in the range 1 to 65535.
 																		Name must be an IANA_SVC_NAME.
 																		"""
@@ -23624,7 +24481,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												stopSignal: {
 													description: """
-														StopSignal defines which signal will be sent to a container when it is being stopped.
+														stopSignal defines which signal will be sent to a container when it is being stopped.
 														If not specified, the default is defined by the container runtime in use.
 														StopSignal can only be set for Pods with a non-empty .spec.os.name
 														"""
@@ -23635,17 +24492,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										livenessProbe: {
 											description: """
-												Periodic probe of container liveness.
+												livenessProbe is the periodic probe of container liveness.
 												Container will be restarted if the probe fails.
 												Cannot be updated.
 												More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 												"""
 											properties: {
 												exec: {
-													description: "Exec specifies a command to execute in the container."
+													description: "exec specifies a command to execute in the container."
 													properties: command: {
 														description: """
-															Command is the command line to execute inside the container, the working directory for the
+															command is the command line to execute inside the container, the working directory for the
 															command  is root ('/') in the container's filesystem. The command is simply exec'd, it is
 															not run inside a shell, so traditional shell instructions ('|', etc) won't work. To use
 															a shell, you need to explicitly call out to that shell.
@@ -23659,14 +24516,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												failureThreshold: {
 													description: """
-														Minimum consecutive failures for the probe to be considered failed after having succeeded.
+														failureThreshold is the minimum consecutive failures for the probe to be considered failed after having succeeded.
 														Defaults to 3. Minimum value is 1.
 														"""
 													format: "int32"
 													type:   "integer"
 												}
 												grpc: {
-													description: "GRPC specifies a GRPC HealthCheckRequest."
+													description: "grpc specifies a GRPC HealthCheckRequest."
 													properties: {
 														mode: {
 															description: """
@@ -23678,14 +24535,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															type: "string"
 														}
 														port: {
-															description: "Port number of the gRPC service. Number must be in the range 1 to 65535."
+															description: "port is the number of the gRPC service. Number must be in the range 1 to 65535."
 															format:      "int32"
 															type:        "integer"
 														}
 														service: {
 															default: ""
 															description: """
-																Service is the name of the service to place in the gRPC HealthCheckRequest
+																service is the name of the service to place in the gRPC HealthCheckRequest
 																(see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
 
 																If this is not specified, the default behavior is defined by gRPC.
@@ -23697,29 +24554,29 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													type:     "object"
 												}
 												httpGet: {
-													description: "HTTPGet specifies an HTTP GET request to perform."
+													description: "httpGet specifies an HTTP GET request to perform."
 													properties: {
 														host: {
 															description: """
-																Host name to connect to, defaults to the pod IP. You probably want to set
+																host is the host name to connect to, defaults to the pod IP. You probably want to set
 																"Host" in httpHeaders instead.
 																"""
 															type: "string"
 														}
 														httpHeaders: {
-															description: "Custom headers to set in the request. HTTP allows repeated headers."
+															description: "httpHeaders are the custom headers to set in the request. HTTP allows repeated headers."
 															items: {
 																description: "HTTPHeader describes a custom header to be used in HTTP probes"
 																properties: {
 																	name: {
 																		description: """
-																			The header field name.
+																			name is the header field name.
 																			This will be canonicalized upon output, so case-variant names will be understood as the same header.
 																			"""
 																		type: "string"
 																	}
 																	value: {
-																		description: "The header field value"
+																		description: "value is the header field value"
 																		type:        "string"
 																	}
 																}
@@ -23733,7 +24590,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															"x-kubernetes-list-type": "atomic"
 														}
 														path: {
-															description: "Path to access on the HTTP server."
+															description: "path is the path to access on the HTTP server."
 															type:        "string"
 														}
 														port: {
@@ -23743,7 +24600,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																type: "string"
 															}]
 															description: """
-																Name or number of the port to access on the container.
+																port is the name or number of the port to access on the container.
 																Number must be in the range 1 to 65535.
 																Name must be an IANA_SVC_NAME.
 																"""
@@ -23751,14 +24608,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														protocol: {
 															description: """
-																Protocol selects the wire protocol for the probe connection.
+																protocol selects the wire protocol for the probe connection.
 																Nil defaults to HTTP/1.1.
 																"""
 															type: "string"
 														}
 														scheme: {
 															description: """
-																Scheme to use for connecting to the host.
+																scheme is the scheme to use for connecting to the host.
 																Defaults to HTTP.
 																"""
 															type: "string"
@@ -23769,7 +24626,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												initialDelaySeconds: {
 													description: """
-														Number of seconds after the container has started before liveness probes are initiated.
+														initialDelaySeconds is the number of seconds after the container has started before liveness probes are initiated.
 														More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 														"""
 													format: "int32"
@@ -23777,7 +24634,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												periodSeconds: {
 													description: """
-														How often (in seconds) to perform the probe.
+														periodSeconds is how often (in seconds) to perform the probe.
 														Default to 10 seconds. Minimum value is 1.
 														"""
 													format: "int32"
@@ -23785,17 +24642,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												successThreshold: {
 													description: """
-														Minimum consecutive successes for the probe to be considered successful after having failed.
+														successThreshold is the minimum consecutive successes for the probe to be considered successful after having failed.
 														Defaults to 1. Must be 1 for liveness and startup. Minimum value is 1.
 														"""
 													format: "int32"
 													type:   "integer"
 												}
 												tcpSocket: {
-													description: "TCPSocket specifies a connection to a TCP port."
+													description: "tcpSocket specifies a connection to a TCP port."
 													properties: {
 														host: {
-															description: "Optional: Host name to connect to, defaults to the pod IP."
+															description: "host is the optional host name to connect to, defaults to the pod IP."
 															type:        "string"
 														}
 														port: {
@@ -23805,7 +24662,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																type: "string"
 															}]
 															description: """
-																Number or name of the port to access on the container.
+																port is the number or name of the port to access on the container.
 																Number must be in the range 1 to 65535.
 																Name must be an IANA_SVC_NAME.
 																"""
@@ -23817,7 +24674,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												terminationGracePeriodSeconds: {
 													description: """
-														Optional duration in seconds the pod needs to terminate gracefully upon probe failure.
+														terminationGracePeriodSeconds is the optional duration in seconds the pod needs to terminate gracefully upon probe failure.
 														The grace period is the duration in seconds after the processes running in the pod are sent
 														a termination signal and the time when the processes are forcibly halted with a kill signal.
 														Set this value longer than the expected cleanup time for your process.
@@ -23833,7 +24690,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												timeoutSeconds: {
 													description: """
-														Number of seconds after which the probe times out.
+														timeoutSeconds is the number of seconds after which the probe times out.
 														Defaults to 1 second. Minimum value is 1.
 														More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 														"""
@@ -23845,7 +24702,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										name: {
 											description: """
-												Name of the container specified as a DNS_LABEL.
+												name of the container specified as a DNS_LABEL.
 												Each container in a pod must have a unique name (DNS_LABEL).
 												Cannot be updated.
 												"""
@@ -23853,7 +24710,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										ports: {
 											description: """
-												List of ports to expose from the container. Not specifying a port here
+												ports is the list of ports to expose from the container. Not specifying a port here
 												DOES NOT prevent that port from being exposed. Any port which is
 												listening on the default "0.0.0.0" address inside a container will be
 												accessible from the network.
@@ -23866,19 +24723,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: {
 													containerPort: {
 														description: """
-															Number of port to expose on the pod's IP address.
+															containerPort is the number of port to expose on the pod's IP address.
 															This must be a valid port number, 0 < x < 65536.
 															"""
 														format: "int32"
 														type:   "integer"
 													}
 													hostIP: {
-														description: "What host IP to bind the external port to."
+														description: "hostIP is the host IP to bind the external port to."
 														type:        "string"
 													}
 													hostPort: {
 														description: """
-															Number of port to expose on the host.
+															hostPort is the number of port to expose on the host.
 															If specified, this must be a valid port number, 0 < x < 65536.
 															If HostNetwork is specified, this must match ContainerPort.
 															Most containers do not need this.
@@ -23888,7 +24745,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													}
 													name: {
 														description: """
-															If specified, this must be an IANA_SVC_NAME and unique within the pod. Each
+															name is the name of the port. If specified, this must be an IANA_SVC_NAME and unique within the pod. Each
 															named port in a pod must have a unique name. Name for the port that can be
 															referred to by services.
 															"""
@@ -23897,7 +24754,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													protocol: {
 														default: "TCP"
 														description: """
-															Protocol for port. Must be UDP, TCP, or SCTP.
+															protocol is the protocol for port. Must be UDP, TCP, or SCTP.
 															Defaults to "TCP".
 															"""
 														type: "string"
@@ -23915,17 +24772,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										readinessProbe: {
 											description: """
-												Periodic probe of container service readiness.
+												readinessProbe is the periodic probe of container service readiness.
 												Container will be removed from service endpoints if the probe fails.
 												Cannot be updated.
 												More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 												"""
 											properties: {
 												exec: {
-													description: "Exec specifies a command to execute in the container."
+													description: "exec specifies a command to execute in the container."
 													properties: command: {
 														description: """
-															Command is the command line to execute inside the container, the working directory for the
+															command is the command line to execute inside the container, the working directory for the
 															command  is root ('/') in the container's filesystem. The command is simply exec'd, it is
 															not run inside a shell, so traditional shell instructions ('|', etc) won't work. To use
 															a shell, you need to explicitly call out to that shell.
@@ -23939,14 +24796,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												failureThreshold: {
 													description: """
-														Minimum consecutive failures for the probe to be considered failed after having succeeded.
+														failureThreshold is the minimum consecutive failures for the probe to be considered failed after having succeeded.
 														Defaults to 3. Minimum value is 1.
 														"""
 													format: "int32"
 													type:   "integer"
 												}
 												grpc: {
-													description: "GRPC specifies a GRPC HealthCheckRequest."
+													description: "grpc specifies a GRPC HealthCheckRequest."
 													properties: {
 														mode: {
 															description: """
@@ -23958,14 +24815,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															type: "string"
 														}
 														port: {
-															description: "Port number of the gRPC service. Number must be in the range 1 to 65535."
+															description: "port is the number of the gRPC service. Number must be in the range 1 to 65535."
 															format:      "int32"
 															type:        "integer"
 														}
 														service: {
 															default: ""
 															description: """
-																Service is the name of the service to place in the gRPC HealthCheckRequest
+																service is the name of the service to place in the gRPC HealthCheckRequest
 																(see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
 
 																If this is not specified, the default behavior is defined by gRPC.
@@ -23977,29 +24834,29 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													type:     "object"
 												}
 												httpGet: {
-													description: "HTTPGet specifies an HTTP GET request to perform."
+													description: "httpGet specifies an HTTP GET request to perform."
 													properties: {
 														host: {
 															description: """
-																Host name to connect to, defaults to the pod IP. You probably want to set
+																host is the host name to connect to, defaults to the pod IP. You probably want to set
 																"Host" in httpHeaders instead.
 																"""
 															type: "string"
 														}
 														httpHeaders: {
-															description: "Custom headers to set in the request. HTTP allows repeated headers."
+															description: "httpHeaders are the custom headers to set in the request. HTTP allows repeated headers."
 															items: {
 																description: "HTTPHeader describes a custom header to be used in HTTP probes"
 																properties: {
 																	name: {
 																		description: """
-																			The header field name.
+																			name is the header field name.
 																			This will be canonicalized upon output, so case-variant names will be understood as the same header.
 																			"""
 																		type: "string"
 																	}
 																	value: {
-																		description: "The header field value"
+																		description: "value is the header field value"
 																		type:        "string"
 																	}
 																}
@@ -24013,7 +24870,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															"x-kubernetes-list-type": "atomic"
 														}
 														path: {
-															description: "Path to access on the HTTP server."
+															description: "path is the path to access on the HTTP server."
 															type:        "string"
 														}
 														port: {
@@ -24023,7 +24880,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																type: "string"
 															}]
 															description: """
-																Name or number of the port to access on the container.
+																port is the name or number of the port to access on the container.
 																Number must be in the range 1 to 65535.
 																Name must be an IANA_SVC_NAME.
 																"""
@@ -24031,14 +24888,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														protocol: {
 															description: """
-																Protocol selects the wire protocol for the probe connection.
+																protocol selects the wire protocol for the probe connection.
 																Nil defaults to HTTP/1.1.
 																"""
 															type: "string"
 														}
 														scheme: {
 															description: """
-																Scheme to use for connecting to the host.
+																scheme is the scheme to use for connecting to the host.
 																Defaults to HTTP.
 																"""
 															type: "string"
@@ -24049,7 +24906,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												initialDelaySeconds: {
 													description: """
-														Number of seconds after the container has started before liveness probes are initiated.
+														initialDelaySeconds is the number of seconds after the container has started before liveness probes are initiated.
 														More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 														"""
 													format: "int32"
@@ -24057,7 +24914,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												periodSeconds: {
 													description: """
-														How often (in seconds) to perform the probe.
+														periodSeconds is how often (in seconds) to perform the probe.
 														Default to 10 seconds. Minimum value is 1.
 														"""
 													format: "int32"
@@ -24065,17 +24922,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												successThreshold: {
 													description: """
-														Minimum consecutive successes for the probe to be considered successful after having failed.
+														successThreshold is the minimum consecutive successes for the probe to be considered successful after having failed.
 														Defaults to 1. Must be 1 for liveness and startup. Minimum value is 1.
 														"""
 													format: "int32"
 													type:   "integer"
 												}
 												tcpSocket: {
-													description: "TCPSocket specifies a connection to a TCP port."
+													description: "tcpSocket specifies a connection to a TCP port."
 													properties: {
 														host: {
-															description: "Optional: Host name to connect to, defaults to the pod IP."
+															description: "host is the optional host name to connect to, defaults to the pod IP."
 															type:        "string"
 														}
 														port: {
@@ -24085,7 +24942,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																type: "string"
 															}]
 															description: """
-																Number or name of the port to access on the container.
+																port is the number or name of the port to access on the container.
 																Number must be in the range 1 to 65535.
 																Name must be an IANA_SVC_NAME.
 																"""
@@ -24097,7 +24954,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												terminationGracePeriodSeconds: {
 													description: """
-														Optional duration in seconds the pod needs to terminate gracefully upon probe failure.
+														terminationGracePeriodSeconds is the optional duration in seconds the pod needs to terminate gracefully upon probe failure.
 														The grace period is the duration in seconds after the processes running in the pod are sent
 														a termination signal and the time when the processes are forcibly halted with a kill signal.
 														Set this value longer than the expected cleanup time for your process.
@@ -24113,7 +24970,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												timeoutSeconds: {
 													description: """
-														Number of seconds after which the probe times out.
+														timeoutSeconds is the number of seconds after which the probe times out.
 														Defaults to 1 second. Minimum value is 1.
 														More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 														"""
@@ -24125,7 +24982,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										resizePolicy: {
 											description: """
-												Resources resize policy for the container.
+												resizePolicy is the resize policy for the container.
 												This field cannot be set on ephemeral containers.
 												"""
 											items: {
@@ -24133,14 +24990,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: {
 													resourceName: {
 														description: """
-															Name of the resource to which this resource resize policy applies.
+															resourceName is the name of the resource to which this resource resize policy applies.
 															Supported values: cpu, memory.
 															"""
 														type: "string"
 													}
 													restartPolicy: {
 														description: """
-															Restart policy to apply when specified resource is resized.
+															restartPolicy is the restart policy to apply when specified resource is resized.
 															If not specified, it defaults to NotRequired.
 															"""
 														type: "string"
@@ -24157,18 +25014,15 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										resources: {
 											description: """
-												Compute Resources required by this container.
+												resources is the compute Resources required by this container.
 												Cannot be updated.
 												More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 												"""
 											properties: {
 												claims: {
 													description: """
-														Claims lists the names of resources, defined in spec.resourceClaims,
+														claims lists the names of resources, defined in spec.resourceClaims,
 														that are used by this container.
-
-														This field depends on the
-														DynamicResourceAllocation feature gate.
 
 														This field is immutable. It can only be set for containers.
 														"""
@@ -24177,7 +25031,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														properties: {
 															name: {
 																description: """
-																	Name must match the name of one entry in pod.spec.resourceClaims of
+																	name must match the name of one entry in pod.spec.resourceClaims of
 																	the Pod where this field is used. It makes that resource available
 																	inside a container.
 																	"""
@@ -24185,7 +25039,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															}
 															request: {
 																description: """
-																	Request is the name chosen for a request in the referenced claim.
+																	request is the name chosen for a request in the referenced claim.
 																	If empty, everything from the claim is made available, otherwise
 																	only the result of this request.
 																	"""
@@ -24210,8 +25064,12 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														"x-kubernetes-int-or-string": true
 													}
 													description: """
-														Limits describes the maximum amount of compute resources allowed.
-														More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+														limits describes the maximum amount of compute resources allowed.
+														For kubelet cgroup enforcement:
+														- cpu and memory: a limit of 0 is treated the same as an unspecified limit. If
+														  neither the container nor the pod specifies a limit, the resource is not limited.
+														- hugepages: an unspecified limit is treated the same as a limit of 0.
+														More details: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 														"""
 													type: "object"
 												}
@@ -24226,7 +25084,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														"x-kubernetes-int-or-string": true
 													}
 													description: """
-														Requests describes the minimum amount of compute resources required.
+														requests describes the minimum amount of compute resources required.
 														If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 														otherwise to an implementation-defined value. Requests cannot exceed Limits.
 														More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -24238,7 +25096,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										restartPolicy: {
 											description: """
-												RestartPolicy defines the restart behavior of individual containers in a pod.
+												restartPolicy defines the restart behavior of individual containers in a pod.
 												This overrides the pod-level restart policy. When this field is not specified,
 												the restart behavior is defined by the Pod's restart policy and the container type.
 												Additionally, setting the RestartPolicy as "Always" for the init container will
@@ -24258,7 +25116,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										restartPolicyRules: {
 											description: """
-												Represents a list of rules to be checked to determine if the
+												restartPolicyRules represents a list of rules to be checked to determine if the
 												container should be restarted on exit. The rules are evaluated in
 												order. Once a rule matches a container exit condition, the remaining
 												rules are ignored. If no rule matches the container exit condition,
@@ -24275,18 +25133,18 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: {
 													action: {
 														description: """
-															Specifies the action taken on a container exit if the requirements
+															action specifies the action taken on a container exit if the requirements
 															are satisfied. The only possible value is "Restart" to restart the
 															container.
 															"""
 														type: "string"
 													}
 													exitCodes: {
-														description: "Represents the exit codes to check on container exits."
+														description: "exitCodes represents the exit codes to check on container exits."
 														properties: {
 															operator: {
 																description: """
-																	Represents the relationship between the container exit code(s) and the
+																	operator represents the relationship between the container exit code(s) and the
 																	specified values. Possible values are:
 																	- In: the requirement is satisfied if the container exit code is in the
 																	  set of specified values.
@@ -24297,7 +25155,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															}
 															values: {
 																description: """
-																	Specifies the set of values to check for container exit codes.
+																	values specifies the set of values to check for container exit codes.
 																	At most 255 elements are allowed.
 																	"""
 																items: {
@@ -24320,14 +25178,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										securityContext: {
 											description: """
-												SecurityContext defines the security options the container should be run with.
+												securityContext defines the security options the container should be run with.
 												If set, the fields of SecurityContext override the equivalent fields of PodSecurityContext.
 												More info: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
 												"""
 											properties: {
 												allowPrivilegeEscalation: {
 													description: """
-														AllowPrivilegeEscalation controls whether a process can gain more
+														allowPrivilegeEscalation controls whether a process can gain more
 														privileges than its parent process. This bool directly controls if
 														the no_new_privs flag will be set on the container process.
 														AllowPrivilegeEscalation is true always when the container is:
@@ -24369,13 +25227,13 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												capabilities: {
 													description: """
-														The capabilities to add/drop when running containers.
+														capabilities is the capabilities to add/drop when running containers.
 														Defaults to the default set of capabilities granted by the container runtime.
 														Note that this field cannot be set when spec.os.name is windows.
 														"""
 													properties: {
 														add: {
-															description: "Added capabilities"
+															description: "add lists the capabilities to add to the container."
 															items: {
 																description: "Capability represent POSIX capabilities type"
 																type:        "string"
@@ -24384,7 +25242,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															"x-kubernetes-list-type": "atomic"
 														}
 														drop: {
-															description: "Removed capabilities"
+															description: "drop lists the capabilities to remove from the container."
 															items: {
 																description: "Capability represent POSIX capabilities type"
 																type:        "string"
@@ -24395,9 +25253,31 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													}
 													type: "object"
 												}
+												cgroupOptions: {
+													description: """
+														cgroupOptions holds the cgroup options for this container.
+														If mountMode is specified, the scheduler only places the pod on a node
+														whose status.declaredFeatures includes CgroupOptions.
+														(Alpha) This field requires the CgroupOptions feature gate to be enabled.
+														This field cannot be set for ephemeral containers or when spec.os.name is windows.
+														"""
+													properties: mountMode: {
+														description: """
+															mountMode controls how the cgroup filesystem is mounted in the container.
+															Valid values are "ReadOnly" and "ReadWrite". If not specified, the
+															container runtime's default mount mode is used.
+															The kubelet refuses to create a container with an unrecognized value.
+															"ReadOnly" cannot be set when the container's privileged field is true.
+															"ReadWrite" cannot be set when spec.hostNetwork is true and
+															spec.hostUsers is false.
+															"""
+														type: "string"
+													}
+													type: "object"
+												}
 												privileged: {
 													description: """
-														Run container in privileged mode.
+														privileged indicates whether to run container in privileged mode.
 														Processes in privileged containers are essentially equivalent to root on the host.
 														Defaults to false.
 														Note that this field cannot be set when spec.os.name is windows.
@@ -24415,7 +25295,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												readOnlyRootFilesystem: {
 													description: """
-														Whether this container has a read-only root filesystem.
+														readOnlyRootFilesystem indicates whether this container has a read-only root filesystem.
 														Default is false.
 														Note that this field cannot be set when spec.os.name is windows.
 														"""
@@ -24423,7 +25303,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												runAsGroup: {
 													description: """
-														The GID to run the entrypoint of the container process.
+														runAsGroup is the GID to run the entrypoint of the container process.
 														Uses runtime default if unset.
 														May also be set in PodSecurityContext.  If set in both SecurityContext and
 														PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -24434,7 +25314,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												runAsNonRoot: {
 													description: """
-														Indicates that the container must run as a non-root user.
+														runAsNonRoot indicates that the container must run as a non-root user.
 														If true, the Kubelet will validate the image at runtime to ensure that it
 														does not run as UID 0 (root) and fail to start the container if it does.
 														If unset or false, no such validation will be performed.
@@ -24445,7 +25325,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												runAsUser: {
 													description: """
-														The UID to run the entrypoint of the container process.
+														runAsUser is the UID to run the entrypoint of the container process.
 														Defaults to user specified in image metadata if unspecified.
 														May also be set in PodSecurityContext.  If set in both SecurityContext and
 														PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -24456,7 +25336,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												seLinuxOptions: {
 													description: """
-														The SELinux context to be applied to the container.
+														seLinuxOptions is the SELinux context to be applied to the container.
 														If unspecified, the container runtime will allocate a random SELinux context for each
 														container.  May also be set in PodSecurityContext.  If set in both SecurityContext and
 														PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -24464,19 +25344,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														"""
 													properties: {
 														level: {
-															description: "Level is SELinux level label that applies to the container."
+															description: "level is SELinux level label that applies to the container."
 															type:        "string"
 														}
 														role: {
-															description: "Role is a SELinux role label that applies to the container."
+															description: "role is a SELinux role label that applies to the container."
 															type:        "string"
 														}
 														type: {
-															description: "Type is a SELinux type label that applies to the container."
+															description: "type is a SELinux type label that applies to the container."
 															type:        "string"
 														}
 														user: {
-															description: "User is a SELinux user label that applies to the container."
+															description: "user is a SELinux user label that applies to the container."
 															type:        "string"
 														}
 													}
@@ -24484,7 +25364,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												seccompProfile: {
 													description: """
-														The seccomp options to use by this container. If seccomp options are
+														seccompProfile is the seccomp options to use by this container. If seccomp options are
 														provided at both the pod & container level, the container options
 														override the pod options.
 														Note that this field cannot be set when spec.os.name is windows.
@@ -24499,6 +25379,64 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																"""
 															type: "string"
 														}
+														oci: {
+															description: """
+																oci specifies a seccomp profile stored as an artifact in an OCI registry.
+																The container runtime merges the profile with a base profile, so the
+																effective profile permits an operation only if both permit it.
+																Must be set if type is "OCI". Must NOT be set for any other type.
+																This is an alpha field and requires enabling the SecurityProfileOCI feature gate.
+																"""
+															properties: {
+																baseProfile: {
+																	description: """
+																		baseProfile optionally specifies the base profile that the container
+																		runtime merges with the OCI profile. The effective profile permits an
+																		operation only if both permit it. When omitted, the container runtime
+																		default profile is the base; a Localhost base profile takes its place.
+																		"""
+																	properties: {
+																		localhostProfile: {
+																			description: """
+																				localhostProfile indicates a base profile defined in a file on the node
+																				should be used. The profile must be preconfigured on the node to work.
+																				Must be a non-empty descending path, relative to the kubelet's configured seccomp profile location,
+																				of at most 4096 characters.
+																				Must be set if type is "Localhost". Must NOT be set for any other type.
+																				"""
+																			type: "string"
+																		}
+																		type: {
+																			description: """
+																				type indicates which kind of base profile will be applied.
+																				Valid options are:
+
+																				Localhost - a profile defined in a file on the node should be used.
+																				RuntimeDefault - the container runtime default profile should be used.
+																				"""
+																			type: "string"
+																		}
+																	}
+																	required: ["type"]
+																	type:     "object"
+																}
+																ref: {
+																	description: """
+																		ref is the OCI reference of the profile.
+																		It must be a digest-pinned reference in canonical form,
+																		registry/repository@<algorithm>:<digest>, with the registry spelled out
+																		(for example docker.io/library/profile, not profile or docker.io/profile).
+																		Tags are rejected. The digest algorithm must be sha256, sha384, or sha512.
+																		The maximum length is 1024 characters.
+																		Pull secrets are assembled in the same way as for the container image by
+																		looking up node credentials, service account image pull secrets, and pod spec image pull secrets.
+																		"""
+																	type: "string"
+																}
+															}
+															required: ["ref"]
+															type:     "object"
+														}
 														type: {
 															description: """
 																type indicates which kind of seccomp profile will be applied.
@@ -24507,6 +25445,10 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																Localhost - a profile defined in a file on the node should be used.
 																RuntimeDefault - the container runtime default profile should be used.
 																Unconfined - no profile should be applied.
+																OCI - a profile pulled from an OCI registry should be used, merged with a
+																base profile (see oci.baseProfile). Privileged containers cannot use it,
+																whether it is set on the container or inherited from the pod. This is an
+																alpha value and requires enabling the SecurityProfileOCI feature gate.
 																"""
 															type: "string"
 														}
@@ -24516,7 +25458,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												windowsOptions: {
 													description: """
-														The Windows specific settings applied to all containers.
+														windowsOptions is the Windows specific settings applied to all containers.
 														If unspecified, the options from the PodSecurityContext will be used.
 														If set in both SecurityContext and PodSecurityContext, the value specified in SecurityContext takes precedence.
 														Note that this field cannot be set when spec.os.name is linux.
@@ -24524,19 +25466,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: {
 														gmsaCredentialSpec: {
 															description: """
-																GMSACredentialSpec is where the GMSA admission webhook
+																gmsaCredentialSpec is where the GMSA admission webhook
 																(https://github.com/kubernetes-sigs/windows-gmsa) inlines the contents of the
 																GMSA credential spec named by the GMSACredentialSpecName field.
 																"""
 															type: "string"
 														}
 														gmsaCredentialSpecName: {
-															description: "GMSACredentialSpecName is the name of the GMSA credential spec to use."
+															description: "gmsaCredentialSpecName is the name of the GMSA credential spec to use."
 															type:        "string"
 														}
 														hostProcess: {
 															description: """
-																HostProcess determines if a container should be run as a 'Host Process' container.
+																hostProcess determines if a container should be run as a 'Host Process' container.
 																All of a Pod's containers must have the same effective HostProcess value
 																(it is not allowed to have a mix of HostProcess containers and non-HostProcess containers).
 																In addition, if HostProcess is true then HostNetwork must also be set to true.
@@ -24545,7 +25487,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														runAsUserName: {
 															description: """
-																The UserName in Windows to run the entrypoint of the container process.
+																runAsUserName is the UserName in Windows to run the entrypoint of the container process.
 																Defaults to the user specified in image metadata if unspecified.
 																May also be set in PodSecurityContext. If set in both SecurityContext and
 																PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -24560,7 +25502,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										startupProbe: {
 											description: """
-												StartupProbe indicates that the Pod has successfully initialized.
+												startupProbe indicates that the Pod has successfully initialized.
 												If specified, no other probes are executed until this completes successfully.
 												If this probe fails, the Pod will be restarted, just as if the livenessProbe failed.
 												This can be used to provide different probe parameters at the beginning of a Pod's lifecycle,
@@ -24570,10 +25512,10 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												"""
 											properties: {
 												exec: {
-													description: "Exec specifies a command to execute in the container."
+													description: "exec specifies a command to execute in the container."
 													properties: command: {
 														description: """
-															Command is the command line to execute inside the container, the working directory for the
+															command is the command line to execute inside the container, the working directory for the
 															command  is root ('/') in the container's filesystem. The command is simply exec'd, it is
 															not run inside a shell, so traditional shell instructions ('|', etc) won't work. To use
 															a shell, you need to explicitly call out to that shell.
@@ -24587,14 +25529,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												failureThreshold: {
 													description: """
-														Minimum consecutive failures for the probe to be considered failed after having succeeded.
+														failureThreshold is the minimum consecutive failures for the probe to be considered failed after having succeeded.
 														Defaults to 3. Minimum value is 1.
 														"""
 													format: "int32"
 													type:   "integer"
 												}
 												grpc: {
-													description: "GRPC specifies a GRPC HealthCheckRequest."
+													description: "grpc specifies a GRPC HealthCheckRequest."
 													properties: {
 														mode: {
 															description: """
@@ -24606,14 +25548,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															type: "string"
 														}
 														port: {
-															description: "Port number of the gRPC service. Number must be in the range 1 to 65535."
+															description: "port is the number of the gRPC service. Number must be in the range 1 to 65535."
 															format:      "int32"
 															type:        "integer"
 														}
 														service: {
 															default: ""
 															description: """
-																Service is the name of the service to place in the gRPC HealthCheckRequest
+																service is the name of the service to place in the gRPC HealthCheckRequest
 																(see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
 
 																If this is not specified, the default behavior is defined by gRPC.
@@ -24625,29 +25567,29 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													type:     "object"
 												}
 												httpGet: {
-													description: "HTTPGet specifies an HTTP GET request to perform."
+													description: "httpGet specifies an HTTP GET request to perform."
 													properties: {
 														host: {
 															description: """
-																Host name to connect to, defaults to the pod IP. You probably want to set
+																host is the host name to connect to, defaults to the pod IP. You probably want to set
 																"Host" in httpHeaders instead.
 																"""
 															type: "string"
 														}
 														httpHeaders: {
-															description: "Custom headers to set in the request. HTTP allows repeated headers."
+															description: "httpHeaders are the custom headers to set in the request. HTTP allows repeated headers."
 															items: {
 																description: "HTTPHeader describes a custom header to be used in HTTP probes"
 																properties: {
 																	name: {
 																		description: """
-																			The header field name.
+																			name is the header field name.
 																			This will be canonicalized upon output, so case-variant names will be understood as the same header.
 																			"""
 																		type: "string"
 																	}
 																	value: {
-																		description: "The header field value"
+																		description: "value is the header field value"
 																		type:        "string"
 																	}
 																}
@@ -24661,7 +25603,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															"x-kubernetes-list-type": "atomic"
 														}
 														path: {
-															description: "Path to access on the HTTP server."
+															description: "path is the path to access on the HTTP server."
 															type:        "string"
 														}
 														port: {
@@ -24671,7 +25613,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																type: "string"
 															}]
 															description: """
-																Name or number of the port to access on the container.
+																port is the name or number of the port to access on the container.
 																Number must be in the range 1 to 65535.
 																Name must be an IANA_SVC_NAME.
 																"""
@@ -24679,14 +25621,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														protocol: {
 															description: """
-																Protocol selects the wire protocol for the probe connection.
+																protocol selects the wire protocol for the probe connection.
 																Nil defaults to HTTP/1.1.
 																"""
 															type: "string"
 														}
 														scheme: {
 															description: """
-																Scheme to use for connecting to the host.
+																scheme is the scheme to use for connecting to the host.
 																Defaults to HTTP.
 																"""
 															type: "string"
@@ -24697,7 +25639,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												initialDelaySeconds: {
 													description: """
-														Number of seconds after the container has started before liveness probes are initiated.
+														initialDelaySeconds is the number of seconds after the container has started before liveness probes are initiated.
 														More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 														"""
 													format: "int32"
@@ -24705,7 +25647,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												periodSeconds: {
 													description: """
-														How often (in seconds) to perform the probe.
+														periodSeconds is how often (in seconds) to perform the probe.
 														Default to 10 seconds. Minimum value is 1.
 														"""
 													format: "int32"
@@ -24713,17 +25655,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												successThreshold: {
 													description: """
-														Minimum consecutive successes for the probe to be considered successful after having failed.
+														successThreshold is the minimum consecutive successes for the probe to be considered successful after having failed.
 														Defaults to 1. Must be 1 for liveness and startup. Minimum value is 1.
 														"""
 													format: "int32"
 													type:   "integer"
 												}
 												tcpSocket: {
-													description: "TCPSocket specifies a connection to a TCP port."
+													description: "tcpSocket specifies a connection to a TCP port."
 													properties: {
 														host: {
-															description: "Optional: Host name to connect to, defaults to the pod IP."
+															description: "host is the optional host name to connect to, defaults to the pod IP."
 															type:        "string"
 														}
 														port: {
@@ -24733,7 +25675,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																type: "string"
 															}]
 															description: """
-																Number or name of the port to access on the container.
+																port is the number or name of the port to access on the container.
 																Number must be in the range 1 to 65535.
 																Name must be an IANA_SVC_NAME.
 																"""
@@ -24745,7 +25687,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												terminationGracePeriodSeconds: {
 													description: """
-														Optional duration in seconds the pod needs to terminate gracefully upon probe failure.
+														terminationGracePeriodSeconds is the optional duration in seconds the pod needs to terminate gracefully upon probe failure.
 														The grace period is the duration in seconds after the processes running in the pod are sent
 														a termination signal and the time when the processes are forcibly halted with a kill signal.
 														Set this value longer than the expected cleanup time for your process.
@@ -24761,7 +25703,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												timeoutSeconds: {
 													description: """
-														Number of seconds after which the probe times out.
+														timeoutSeconds is the number of seconds after which the probe times out.
 														Defaults to 1 second. Minimum value is 1.
 														More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 														"""
@@ -24773,7 +25715,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										stdin: {
 											description: """
-												Whether this container should allocate a buffer for stdin in the container runtime. If this
+												stdin indicates whether this container should allocate a buffer for stdin in the container runtime. If this
 												is not set, reads from stdin in the container will always result in EOF.
 												Default is false.
 												"""
@@ -24781,7 +25723,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										stdinOnce: {
 											description: """
-												Whether the container runtime should close the stdin channel after it has been opened by
+												stdinOnce indicates whether the container runtime should close the stdin channel after it has been opened by
 												a single attach. When stdin is true the stdin stream will remain open across multiple attach
 												sessions. If stdinOnce is set to true, stdin is opened on container start, is empty until the
 												first client attaches to stdin, and then remains open and accepts data until the client disconnects,
@@ -24793,7 +25735,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										terminationMessagePath: {
 											description: """
-												Optional: Path at which the file to which the container's termination message
+												terminationMessagePath is the optional path at which the file to which the container's termination message
 												will be written is mounted into the container's filesystem.
 												Message written is intended to be brief final status, such as an assertion failure message.
 												Will be truncated by the node if greater than 4096 bytes. The total message length across
@@ -24805,7 +25747,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										terminationMessagePolicy: {
 											description: """
-												Indicate how the termination message should be populated. File will use the contents of
+												terminationMessagePolicy indicates how the termination message should be populated. File will use the contents of
 												terminationMessagePath to populate the container status message on both success and failure.
 												FallbackToLogsOnError will use the last chunk of container log output if the termination
 												message file is empty and the container exited with an error.
@@ -24817,7 +25759,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										tty: {
 											description: """
-												Whether this container should allocate a TTY for itself, also requires 'stdin' to be true.
+												tty indicates whether this container should allocate a TTY for itself, also requires 'stdin' to be true.
 												Default is false.
 												"""
 											type: "boolean"
@@ -24848,7 +25790,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										volumeMounts: {
 											description: """
-												Pod volumes to mount into the container's filesystem.
+												volumeMounts are the pod volumes to mount into the container's filesystem.
 												Cannot be updated.
 												"""
 											items: {
@@ -24868,7 +25810,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														"x-kubernetes-list-type": "set"
 													}
 													mountPath: {
-														description: "Path within the container at which the volume should be mounted."
+														description: "mountPath is the path within the container at which the volume should be mounted."
 														type:        "string"
 													}
 													mountPropagation: {
@@ -24883,19 +25825,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														type: "string"
 													}
 													name: {
-														description: "This must match the Name of a Volume."
+														description: "name must match the Name of a Volume."
 														type:        "string"
 													}
 													readOnly: {
 														description: """
-															Mounted read-only if true, read-write otherwise (false or unspecified).
+															readOnly mounted read-only if true, read-write otherwise (false or unspecified).
 															Defaults to false.
 															"""
 														type: "boolean"
 													}
 													recursiveReadOnly: {
 														description: """
-															RecursiveReadOnly specifies whether read-only mounts should be handled
+															recursiveReadOnly specifies whether read-only mounts should be handled
 															recursively.
 
 															If ReadOnly is false, this field has no meaning and must be unspecified.
@@ -24916,14 +25858,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													}
 													subPath: {
 														description: """
-															Path within the volume from which the container's volume should be mounted.
+															subPath is the path within the volume from which the container's volume should be mounted.
 															Defaults to "" (volume's root).
 															"""
 														type: "string"
 													}
 													subPathExpr: {
 														description: """
-															Expanded path within the volume from which the container's volume should be mounted.
+															subPathExpr is the expanded path within the volume from which the container's volume should be mounted.
 															Behaves similarly to SubPath but environment variable references $(VAR_NAME) are expanded using the container's environment.
 															Defaults to "" (volume's root).
 															SubPathExpr and SubPath are mutually exclusive.
@@ -24943,7 +25885,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										workingDir: {
 											description: """
-												Container's working directory.
+												workingDir is the Container's working directory.
 												If not specified, the container runtime's default will be used, which
 												might be configured in the container image.
 												Cannot be updated.
@@ -24974,10 +25916,10 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 								description: "LivenessProbe represents the pod's liveness probe."
 								properties: {
 									exec: {
-										description: "Exec specifies a command to execute in the container."
+										description: "exec specifies a command to execute in the container."
 										properties: command: {
 											description: """
-												Command is the command line to execute inside the container, the working directory for the
+												command is the command line to execute inside the container, the working directory for the
 												command  is root ('/') in the container's filesystem. The command is simply exec'd, it is
 												not run inside a shell, so traditional shell instructions ('|', etc) won't work. To use
 												a shell, you need to explicitly call out to that shell.
@@ -24991,14 +25933,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									failureThreshold: {
 										description: """
-											Minimum consecutive failures for the probe to be considered failed after having succeeded.
+											failureThreshold is the minimum consecutive failures for the probe to be considered failed after having succeeded.
 											Defaults to 3. Minimum value is 1.
 											"""
 										format: "int32"
 										type:   "integer"
 									}
 									grpc: {
-										description: "GRPC specifies a GRPC HealthCheckRequest."
+										description: "grpc specifies a GRPC HealthCheckRequest."
 										properties: {
 											mode: {
 												description: """
@@ -25010,14 +25952,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												type: "string"
 											}
 											port: {
-												description: "Port number of the gRPC service. Number must be in the range 1 to 65535."
+												description: "port is the number of the gRPC service. Number must be in the range 1 to 65535."
 												format:      "int32"
 												type:        "integer"
 											}
 											service: {
 												default: ""
 												description: """
-													Service is the name of the service to place in the gRPC HealthCheckRequest
+													service is the name of the service to place in the gRPC HealthCheckRequest
 													(see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
 
 													If this is not specified, the default behavior is defined by gRPC.
@@ -25029,29 +25971,29 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										type:     "object"
 									}
 									httpGet: {
-										description: "HTTPGet specifies an HTTP GET request to perform."
+										description: "httpGet specifies an HTTP GET request to perform."
 										properties: {
 											host: {
 												description: """
-													Host name to connect to, defaults to the pod IP. You probably want to set
+													host is the host name to connect to, defaults to the pod IP. You probably want to set
 													"Host" in httpHeaders instead.
 													"""
 												type: "string"
 											}
 											httpHeaders: {
-												description: "Custom headers to set in the request. HTTP allows repeated headers."
+												description: "httpHeaders are the custom headers to set in the request. HTTP allows repeated headers."
 												items: {
 													description: "HTTPHeader describes a custom header to be used in HTTP probes"
 													properties: {
 														name: {
 															description: """
-																The header field name.
+																name is the header field name.
 																This will be canonicalized upon output, so case-variant names will be understood as the same header.
 																"""
 															type: "string"
 														}
 														value: {
-															description: "The header field value"
+															description: "value is the header field value"
 															type:        "string"
 														}
 													}
@@ -25065,7 +26007,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												"x-kubernetes-list-type": "atomic"
 											}
 											path: {
-												description: "Path to access on the HTTP server."
+												description: "path is the path to access on the HTTP server."
 												type:        "string"
 											}
 											port: {
@@ -25075,7 +26017,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													type: "string"
 												}]
 												description: """
-													Name or number of the port to access on the container.
+													port is the name or number of the port to access on the container.
 													Number must be in the range 1 to 65535.
 													Name must be an IANA_SVC_NAME.
 													"""
@@ -25083,14 +26025,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											}
 											protocol: {
 												description: """
-													Protocol selects the wire protocol for the probe connection.
+													protocol selects the wire protocol for the probe connection.
 													Nil defaults to HTTP/1.1.
 													"""
 												type: "string"
 											}
 											scheme: {
 												description: """
-													Scheme to use for connecting to the host.
+													scheme is the scheme to use for connecting to the host.
 													Defaults to HTTP.
 													"""
 												type: "string"
@@ -25101,7 +26043,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									initialDelaySeconds: {
 										description: """
-											Number of seconds after the container has started before liveness probes are initiated.
+											initialDelaySeconds is the number of seconds after the container has started before liveness probes are initiated.
 											More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 											"""
 										format: "int32"
@@ -25109,7 +26051,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									periodSeconds: {
 										description: """
-											How often (in seconds) to perform the probe.
+											periodSeconds is how often (in seconds) to perform the probe.
 											Default to 10 seconds. Minimum value is 1.
 											"""
 										format: "int32"
@@ -25117,17 +26059,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									successThreshold: {
 										description: """
-											Minimum consecutive successes for the probe to be considered successful after having failed.
+											successThreshold is the minimum consecutive successes for the probe to be considered successful after having failed.
 											Defaults to 1. Must be 1 for liveness and startup. Minimum value is 1.
 											"""
 										format: "int32"
 										type:   "integer"
 									}
 									tcpSocket: {
-										description: "TCPSocket specifies a connection to a TCP port."
+										description: "tcpSocket specifies a connection to a TCP port."
 										properties: {
 											host: {
-												description: "Optional: Host name to connect to, defaults to the pod IP."
+												description: "host is the optional host name to connect to, defaults to the pod IP."
 												type:        "string"
 											}
 											port: {
@@ -25137,7 +26079,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													type: "string"
 												}]
 												description: """
-													Number or name of the port to access on the container.
+													port is the number or name of the port to access on the container.
 													Number must be in the range 1 to 65535.
 													Name must be an IANA_SVC_NAME.
 													"""
@@ -25149,7 +26091,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									terminationGracePeriodSeconds: {
 										description: """
-											Optional duration in seconds the pod needs to terminate gracefully upon probe failure.
+											terminationGracePeriodSeconds is the optional duration in seconds the pod needs to terminate gracefully upon probe failure.
 											The grace period is the duration in seconds after the processes running in the pod are sent
 											a termination signal and the time when the processes are forcibly halted with a kill signal.
 											Set this value longer than the expected cleanup time for your process.
@@ -25165,7 +26107,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									timeoutSeconds: {
 										description: """
-											Number of seconds after which the probe times out.
+											timeoutSeconds is the number of seconds after which the probe times out.
 											Defaults to 1 second. Minimum value is 1.
 											More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 											"""
@@ -25248,19 +26190,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									properties: {
 										containerPort: {
 											description: """
-												Number of port to expose on the pod's IP address.
+												containerPort is the number of port to expose on the pod's IP address.
 												This must be a valid port number, 0 < x < 65536.
 												"""
 											format: "int32"
 											type:   "integer"
 										}
 										hostIP: {
-											description: "What host IP to bind the external port to."
+											description: "hostIP is the host IP to bind the external port to."
 											type:        "string"
 										}
 										hostPort: {
 											description: """
-												Number of port to expose on the host.
+												hostPort is the number of port to expose on the host.
 												If specified, this must be a valid port number, 0 < x < 65536.
 												If HostNetwork is specified, this must match ContainerPort.
 												Most containers do not need this.
@@ -25270,7 +26212,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										name: {
 											description: """
-												If specified, this must be an IANA_SVC_NAME and unique within the pod. Each
+												name is the name of the port. If specified, this must be an IANA_SVC_NAME and unique within the pod. Each
 												named port in a pod must have a unique name. Name for the port that can be
 												referred to by services.
 												"""
@@ -25279,7 +26221,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										protocol: {
 											default: "TCP"
 											description: """
-												Protocol for port. Must be UDP, TCP, or SCTP.
+												protocol is the protocol for port. Must be UDP, TCP, or SCTP.
 												Defaults to "TCP".
 												"""
 											type: "string"
@@ -25297,6 +26239,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										description: """
 											awsElasticBlockStore represents an AWS Disk resource that is attached to a
 											kubelet's host machine and then exposed to the pod.
+
 											Deprecated: AWSElasticBlockStore is deprecated. All operations for the in-tree
 											awsElasticBlockStore type are redirected to the ebs.csi.aws.com CSI driver.
 											More info: https://kubernetes.io/docs/concepts/storage/volumes#awselasticblockstore
@@ -25342,6 +26285,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									azureDisk: {
 										description: """
 											azureDisk represents an Azure Data Disk mount on the host and bind mount to the pod.
+
 											Deprecated: AzureDisk is deprecated. All operations for the in-tree azureDisk type
 											are redirected to the disk.csi.azure.com CSI driver.
 											"""
@@ -25389,6 +26333,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									azureFile: {
 										description: """
 											azureFile represents an Azure File Service mount on the host and bind mount to the pod.
+
 											Deprecated: AzureFile is deprecated. All operations for the in-tree azureFile type
 											are redirected to the file.csi.azure.com CSI driver.
 											"""
@@ -25417,7 +26362,8 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									cephfs: {
 										description: """
-											cephFS represents a Ceph FS mount on the host that shares a pod's lifetime.
+											cephfs represents a Ceph FS mount on the host that shares a pod's lifetime.
+
 											Deprecated: CephFS is deprecated and the in-tree cephfs type is no longer supported.
 											"""
 										properties: {
@@ -25457,7 +26403,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -25482,6 +26428,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									cinder: {
 										description: """
 											cinder represents a cinder volume attached and mounted on kubelets host machine.
+
 											Deprecated: Cinder is deprecated. All operations for the in-tree cinder type
 											are redirected to the cinder.csi.openstack.org CSI driver.
 											More info: https://examples.k8s.io/mysql-cinder-pd/README.md
@@ -25512,7 +26459,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -25554,7 +26501,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												description: """
 													defaultUser is Optional: The owner UID of the created files by default.
 													The defaultUser field is only used as a fallback when the item-level user field is unset.
-													(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+													(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 													"""
 												format: "int64"
 												type:   "integer"
@@ -25601,7 +26548,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															description: """
 																user is Optional: The owner UID of the created file.
 																If specified, the item-level user field takes precedence over defaultUser.
-																(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																"""
 															format: "int64"
 															type:   "integer"
@@ -25619,7 +26566,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											name: {
 												default: ""
 												description: """
-													Name of the referent.
+													name of the referent.
 													This field is effectively required, but due to backwards compatibility is
 													allowed to be empty. Instances of this type with an empty value here are
 													almost certainly wrong.
@@ -25664,7 +26611,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -25699,7 +26646,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										properties: {
 											defaultMode: {
 												description: """
-													Optional: mode bits to use on created files by default. Must be a
+													defaultMode is mode bits to use on created files by default. Must be a
 													Optional: mode bits used to set permissions on created files by default.
 													Must be an octal value between 0000 and 0777 or a decimal value between 0 and 511.
 													YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
@@ -25715,25 +26662,25 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												description: """
 													defaultUser is Optional: The owner UID of the created files by default.
 													The defaultUser field is only used as a fallback when the item-level user field is unset.
-													(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+													(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 													"""
 												format: "int64"
 												type:   "integer"
 											}
 											items: {
-												description: "Items is a list of downward API volume file"
+												description: "items is a list of downward API volume file"
 												items: {
 													description: "DownwardAPIVolumeFile represents information to create the file containing the pod field"
 													properties: {
 														fieldRef: {
-															description: "Required: Selects a field of the pod: only annotations, labels, name, namespace and uid are supported."
+															description: "fieldRef selects a field of the pod: only annotations, labels, name, namespace and uid are supported. Required."
 															properties: {
 																apiVersion: {
-																	description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+																	description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 																	type:        "string"
 																}
 																fieldPath: {
-																	description: "Path of the field to select in the specified API version."
+																	description: "fieldPath is the path of the field to select in the specified API version."
 																	type:        "string"
 																}
 															}
@@ -25743,7 +26690,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														mode: {
 															description: """
-																Optional: mode bits used to set permissions on this file, must be an octal value
+																mode is optional: mode bits used to set permissions on this file, must be an octal value
 																between 0000 and 0777 or a decimal value between 0 and 511.
 																YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
 																If not specified, the volume defaultMode will be used.
@@ -25754,17 +26701,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															type:   "integer"
 														}
 														path: {
-															description: "Required: Path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
+															description: "path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
 															type:        "string"
 														}
 														resourceFieldRef: {
 															description: """
-																Selects a resource of the container: only resources limits and requests
+																resourceFieldRef selects a resource of the container: only resources limits and requests
 																(limits.cpu, limits.memory, requests.cpu and requests.memory) are currently supported.
 																"""
 															properties: {
 																containerName: {
-																	description: "Container name: required for volumes, optional for env vars"
+																	description: "containerName is the name of the container: required for volumes, optional for env vars"
 																	type:        "string"
 																}
 																divisor: {
@@ -25773,12 +26720,15 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	}, {
 																		type: "string"
 																	}]
-																	description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+																	description: """
+																		divisor optionally indicates how the resource from the container should be scaled.
+																		If unset or 0, the resource is not scaled (divisor is treated as 1).
+																		"""
 																	pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 																	"x-kubernetes-int-or-string": true
 																}
 																resource: {
-																	description: "Required: resource to select"
+																	description: "resource is the resource to select"
 																	type:        "string"
 																}
 															}
@@ -25790,7 +26740,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															description: """
 																user is Optional: The owner UID of the created file.
 																If specified, the item-level user field takes precedence over defaultUser.
-																(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																"""
 															format: "int64"
 															type:   "integer"
@@ -25883,7 +26833,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											"""
 										properties: volumeClaimTemplate: {
 											description: """
-												Will be used to create a stand-alone PVC to provision the volume.
+												volumeClaimTemplate will be used to create a stand-alone PVC to provision the volume.
 												The pod in which this EphemeralVolumeSource is embedded will be the
 												owner of the PVC, i.e. the PVC will be deleted together with the
 												pod.  The name of the PVC will be `<pod name>-<volume name>` where
@@ -25908,7 +26858,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											properties: {
 												metadata: {
 													description: """
-														May contain labels and annotations that will be copied into the PVC
+														metadata may contain labels and annotations that will be copied into the PVC
 														when creating it. No other fields are allowed and will be rejected during
 														validation.
 														"""
@@ -25932,7 +26882,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												spec: {
 													description: """
-														The specification for the PersistentVolumeClaim. The entire content is
+														spec is the specification for the PersistentVolumeClaim. The entire content is
 														copied unchanged into the PVC that gets created from this
 														template. The same fields as in a PersistentVolumeClaim
 														are also valid here.
@@ -25961,18 +26911,18 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															properties: {
 																apiGroup: {
 																	description: """
-																		APIGroup is the group for the resource being referenced.
+																		apiGroup is the group for the resource being referenced.
 																		If APIGroup is not specified, the specified Kind must be in the core API group.
 																		For any other third-party types, APIGroup is required.
 																		"""
 																	type: "string"
 																}
 																kind: {
-																	description: "Kind is the type of resource being referenced"
+																	description: "kind is the type of resource being referenced"
 																	type:        "string"
 																}
 																name: {
-																	description: "Name is the name of resource being referenced"
+																	description: "name is the name of resource being referenced"
 																	type:        "string"
 																}
 															}
@@ -26011,23 +26961,23 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															properties: {
 																apiGroup: {
 																	description: """
-																		APIGroup is the group for the resource being referenced.
+																		apiGroup is the group for the resource being referenced.
 																		If APIGroup is not specified, the specified Kind must be in the core API group.
 																		For any other third-party types, APIGroup is required.
 																		"""
 																	type: "string"
 																}
 																kind: {
-																	description: "Kind is the type of resource being referenced"
+																	description: "kind is the type of resource being referenced"
 																	type:        "string"
 																}
 																name: {
-																	description: "Name is the name of resource being referenced"
+																	description: "name is the name of resource being referenced"
 																	type:        "string"
 																}
 																namespace: {
 																	description: """
-																		Namespace is the namespace of resource being referenced
+																		namespace is the namespace of resource being referenced
 																		Note that when a namespace is specified, a gateway.networking.k8s.io/ReferenceGrant object is required in the referent namespace to allow that namespace's owner to accept the reference. See the ReferenceGrant documentation for details.
 																		(Alpha) This field requires the CrossNamespaceVolumeDataSource feature gate to be enabled.
 																		"""
@@ -26060,7 +27010,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		"x-kubernetes-int-or-string": true
 																	}
 																	description: """
-																		Limits describes the maximum amount of compute resources allowed.
+																		limits describes the maximum amount of compute resources allowed.
 																		More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 																		"""
 																	type: "object"
@@ -26076,7 +27026,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		"x-kubernetes-int-or-string": true
 																	}
 																	description: """
-																		Requests describes the minimum amount of compute resources required.
+																		requests describes the minimum amount of compute resources required.
 																		If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 																		otherwise to an implementation-defined value. Requests cannot exceed Limits.
 																		More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -26182,7 +27132,8 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											required: ["spec"]
 											type:     "object"
 										}
-										type: "object"
+										required: ["volumeClaimTemplate"]
+										type:     "object"
 									}
 									fc: {
 										description: "fc represents a Fibre Channel resource that is attached to a kubelet's host machine and then exposed to the pod."
@@ -26229,6 +27180,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										description: """
 											flexVolume represents a generic volume resource that is
 											provisioned/attached using an exec based plugin.
+
 											Deprecated: FlexVolume is deprecated. Consider using a CSIDriver instead.
 											"""
 										properties: {
@@ -26267,7 +27219,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -26285,6 +27237,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									flocker: {
 										description: """
 											flocker represents a Flocker volume attached to a kubelet's host machine. This depends on the Flocker control service being running.
+
 											Deprecated: Flocker is deprecated and the in-tree flocker type is no longer supported.
 											"""
 										properties: {
@@ -26306,6 +27259,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										description: """
 											gcePersistentDisk represents a GCE Disk resource that is attached to a
 											kubelet's host machine and then exposed to the pod.
+
 											Deprecated: GCEPersistentDisk is deprecated. All operations for the in-tree
 											gcePersistentDisk type are redirected to the pd.csi.storage.gke.io CSI driver.
 											More info: https://kubernetes.io/docs/concepts/storage/volumes#gcepersistentdisk
@@ -26353,6 +27307,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									gitRepo: {
 										description: """
 											gitRepo represents a git repository at a particular revision.
+
 											Deprecated: GitRepo is deprecated. To provision a container with a git repo, mount an
 											EmptyDir into an InitContainer that clones the repo using git, then mount the EmptyDir
 											into the Pod's container.
@@ -26382,6 +27337,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									glusterfs: {
 										description: """
 											glusterfs represents a Glusterfs mount on the host that shares a pod's lifetime.
+
 											Deprecated: Glusterfs is deprecated and the in-tree glusterfs type is no longer supported.
 											"""
 										properties: {
@@ -26460,7 +27416,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										properties: {
 											pullPolicy: {
 												description: """
-													Policy for pulling OCI objects. Possible values are:
+													pullPolicy is the policy for pulling OCI objects. Possible values are:
 													Always: the kubelet always attempts to pull the reference. Container creation will fail If the pull fails.
 													Never: the kubelet never pulls the reference and only uses a local image or artifact. Container creation will fail if the reference isn't present.
 													IfNotPresent: the kubelet pulls if the reference isn't already present on disk. Container creation will fail if the reference isn't present and the pull fails.
@@ -26470,7 +27426,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											}
 											reference: {
 												description: """
-													Required: Image or artifact reference to be used.
+													reference is required: Image or artifact reference to be used.
 													Behaves in the same way as pod.spec.containers[*].image.
 													Pull secrets will be assembled in the same way as for the container image by looking up node credentials, SA image pull secrets, and pod spec image pull secrets.
 													More info: https://kubernetes.io/docs/concepts/containers/images
@@ -26552,7 +27508,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -26573,7 +27529,6 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										required: [
 											"iqn",
-											"lun",
 											"targetPortal",
 										]
 										type: "object"
@@ -26615,7 +27570,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									persistentVolumeClaim: {
 										description: """
-											persistentVolumeClaimVolumeSource represents a reference to a
+											persistentVolumeClaim represents a reference to a
 											PersistentVolumeClaim in the same namespace.
 											More info: https://kubernetes.io/docs/concepts/storage/persistent-volumes#persistentvolumeclaims
 											"""
@@ -26641,6 +27596,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									photonPersistentDisk: {
 										description: """
 											photonPersistentDisk represents a PhotonController persistent disk attached and mounted on kubelets host machine.
+
 											Deprecated: PhotonPersistentDisk is deprecated and the in-tree photonPersistentDisk type is no longer supported.
 											"""
 										properties: {
@@ -26663,13 +27619,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									portworxVolume: {
 										description: """
 											portworxVolume represents a portworx volume attached and mounted on kubelets host machine.
+
 											Deprecated: PortworxVolume is deprecated. All operations for the in-tree portworxVolume type
 											are redirected to the pxd.portworx.com CSI driver.
 											"""
 										properties: {
 											fsType: {
 												description: """
-													fSType represents the filesystem type to mount
+													fsType represents the filesystem type to mount
 													Must be a filesystem type supported by the host operating system.
 													Ex. "ext4", "xfs". Implicitly inferred to be "ext4" if unspecified.
 													"""
@@ -26709,7 +27666,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												description: """
 													defaultUser is Optional: The owner UID of the created files by default.
 													The defaultUser field is only used as a fallback when the item-level user field is unset.
-													(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+													(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 													"""
 												format: "int64"
 												type:   "integer"
@@ -26727,7 +27684,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: {
 														clusterTrustBundle: {
 															description: """
-																ClusterTrustBundle allows a pod to access the `.spec.trustBundle` field
+																clusterTrustBundle allows a pod to access the `.spec.trustBundle` field
 																of ClusterTrustBundle objects in an auto-updating file.
 
 																Alpha, gated by the ClusterTrustBundleProjection feature gate.
@@ -26744,7 +27701,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															properties: {
 																labelSelector: {
 																	description: """
-																		Select all ClusterTrustBundles that match this label selector.  Only has
+																		labelSelector selects all ClusterTrustBundles that match this label selector.  Only has
 																		effect if signerName is set.  Mutually-exclusive with name.  If unset,
 																		interpreted as "match nothing".  If set but empty, interpreted as "match
 																		everything".
@@ -26805,14 +27762,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																name: {
 																	description: """
-																		Select a single ClusterTrustBundle by object name.  Mutually-exclusive
+																		name selects a single ClusterTrustBundle by object name.  Mutually-exclusive
 																		with signerName and labelSelector.
 																		"""
 																	type: "string"
 																}
 																optional: {
 																	description: """
-																		If true, don't block pod startup if the referenced ClusterTrustBundle(s)
+																		optional indicates that if true, don't block pod startup if the referenced ClusterTrustBundle(s)
 																		aren't available.  If using name, then the named ClusterTrustBundle is
 																		allowed not to exist.  If using signerName, then the combination of
 																		signerName and labelSelector is allowed to match zero
@@ -26821,12 +27778,12 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	type: "boolean"
 																}
 																path: {
-																	description: "Relative path from the volume root to write the bundle."
+																	description: "path is the relative path from the volume root to write the bundle."
 																	type:        "string"
 																}
 																signerName: {
 																	description: """
-																		Select all ClusterTrustBundles that match this signer name.
+																		signerName selects all ClusterTrustBundles that match this signer name.
 																		Mutually-exclusive with name.  The contents of all selected
 																		ClusterTrustBundles will be unified and deduplicated.
 																		"""
@@ -26836,7 +27793,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	description: """
 																		user is Optional: The owner UID of the created file.
 																		If specified, the item-level user field takes precedence over defaultUser.
-																		(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																		(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																		"""
 																	format: "int64"
 																	type:   "integer"
@@ -26890,7 +27847,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																				description: """
 																					user is Optional: The owner UID of the created file.
 																					If specified, the item-level user field takes precedence over defaultUser.
-																					(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																					(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																					"""
 																				format: "int64"
 																				type:   "integer"
@@ -26908,7 +27865,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																name: {
 																	default: ""
 																	description: """
-																		Name of the referent.
+																		name of the referent.
 																		This field is effectively required, but due to backwards compatibility is
 																		allowed to be empty. Instances of this type with an empty value here are
 																		almost certainly wrong.
@@ -26927,19 +27884,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														downwardAPI: {
 															description: "downwardAPI information about the downwardAPI data to project"
 															properties: items: {
-																description: "Items is a list of DownwardAPIVolume file"
+																description: "items is a list of DownwardAPIVolume file"
 																items: {
 																	description: "DownwardAPIVolumeFile represents information to create the file containing the pod field"
 																	properties: {
 																		fieldRef: {
-																			description: "Required: Selects a field of the pod: only annotations, labels, name, namespace and uid are supported."
+																			description: "fieldRef selects a field of the pod: only annotations, labels, name, namespace and uid are supported. Required."
 																			properties: {
 																				apiVersion: {
-																					description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+																					description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 																					type:        "string"
 																				}
 																				fieldPath: {
-																					description: "Path of the field to select in the specified API version."
+																					description: "fieldPath is the path of the field to select in the specified API version."
 																					type:        "string"
 																				}
 																			}
@@ -26949,7 +27906,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		}
 																		mode: {
 																			description: """
-																				Optional: mode bits used to set permissions on this file, must be an octal value
+																				mode is optional: mode bits used to set permissions on this file, must be an octal value
 																				between 0000 and 0777 or a decimal value between 0 and 511.
 																				YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
 																				If not specified, the volume defaultMode will be used.
@@ -26960,17 +27917,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																			type:   "integer"
 																		}
 																		path: {
-																			description: "Required: Path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
+																			description: "path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
 																			type:        "string"
 																		}
 																		resourceFieldRef: {
 																			description: """
-																				Selects a resource of the container: only resources limits and requests
+																				resourceFieldRef selects a resource of the container: only resources limits and requests
 																				(limits.cpu, limits.memory, requests.cpu and requests.memory) are currently supported.
 																				"""
 																			properties: {
 																				containerName: {
-																					description: "Container name: required for volumes, optional for env vars"
+																					description: "containerName is the name of the container: required for volumes, optional for env vars"
 																					type:        "string"
 																				}
 																				divisor: {
@@ -26979,12 +27936,15 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																					}, {
 																						type: "string"
 																					}]
-																					description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+																					description: """
+																						divisor optionally indicates how the resource from the container should be scaled.
+																						If unset or 0, the resource is not scaled (divisor is treated as 1).
+																						"""
 																					pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 																					"x-kubernetes-int-or-string": true
 																				}
 																				resource: {
-																					description: "Required: resource to select"
+																					description: "resource is the resource to select"
 																					type:        "string"
 																				}
 																			}
@@ -26996,7 +27956,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																			description: """
 																				user is Optional: The owner UID of the created file.
 																				If specified, the item-level user field takes precedence over defaultUser.
-																				(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																				(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																				"""
 																			format: "int64"
 																			type:   "integer"
@@ -27012,7 +27972,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														}
 														podCertificate: {
 															description: """
-																Projects an auto-rotating credential bundle (private key and certificate
+																podCertificate projects an auto-rotating credential bundle (private key and certificate
 																chain) that the pod can use either as a TLS client or server.
 
 																Kubelet generates a private key and uses it to send a
@@ -27050,7 +28010,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															properties: {
 																certificateChainPath: {
 																	description: """
-																		Write the certificate chain at this path in the projected volume.
+																		certificateChainPath is the path to write the certificate chain at this path in the projected volume.
 
 																		Most applications should use credentialBundlePath.  When using keyPath
 																		and certificateChainPath, your application needs to check that the key
@@ -27061,7 +28021,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																credentialBundlePath: {
 																	description: """
-																		Write the credential bundle at this path in the projected volume.
+																		credentialBundlePath is the path to write the credential bundle at in the projected volume.
 
 																		The credential bundle is a single file that contains multiple PEM blocks.
 																		The first PEM block is a PRIVATE KEY block, containing a PKCS#8 private
@@ -27079,7 +28039,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																keyPath: {
 																	description: """
-																		Write the key at this path in the projected volume.
+																		keyPath is the path to write the key at in the projected volume.
 
 																		Most applications should use credentialBundlePath.  When using keyPath
 																		and certificateChainPath, your application needs to check that the key
@@ -27090,10 +28050,12 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																}
 																keyType: {
 																	description: """
-																		The type of keypair Kubelet will generate for the pod.
+																		keyType is the type of keypair Kubelet will generate for the pod.
 
 																		Valid values are "RSA3072", "RSA4096", "ECDSAP256", "ECDSAP384",
-																		"ECDSAP521", and "ED25519".
+																		"ECDSAP521", "ED25519", "MLDSA44", "MLDSA65", and "MLDSA87".
+
+																		MLDSA key types are only allowed when the PodCertificateMLDSA feature gate is enabled.
 																		"""
 																	type: "string"
 																}
@@ -27119,14 +28081,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	type:   "integer"
 																}
 																signerName: {
-																	description: "Kubelet's generated CSRs will be addressed to this signer."
+																	description: "signerName is the name of the signer. Kubelet's generated CSRs will be addressed to this signer."
 																	type:        "string"
 																}
 																user: {
 																	description: """
 																		user is Optional: The owner UID of the created file.
 																		If specified, the item-level user field takes precedence over defaultUser.
-																		(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																		(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																		"""
 																	format: "int64"
 																	type:   "integer"
@@ -27202,7 +28164,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																				description: """
 																					user is Optional: The owner UID of the created file.
 																					If specified, the item-level user field takes precedence over defaultUser.
-																					(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																					(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																					"""
 																				format: "int64"
 																				type:   "integer"
@@ -27220,7 +28182,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																name: {
 																	default: ""
 																	description: """
-																		Name of the referent.
+																		name of the referent.
 																		This field is effectively required, but due to backwards compatibility is
 																		allowed to be empty. Instances of this type with an empty value here are
 																		almost certainly wrong.
@@ -27271,7 +28233,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	description: """
 																		user is Optional: The owner UID of the created file.
 																		If specified, the item-level user field takes precedence over defaultUser.
-																		(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																		(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																		"""
 																	format: "int64"
 																	type:   "integer"
@@ -27292,6 +28254,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									quobyte: {
 										description: """
 											quobyte represents a Quobyte mount on the host that shares a pod's lifetime.
+
 											Deprecated: Quobyte is deprecated and the in-tree quobyte type is no longer supported.
 											"""
 										properties: {
@@ -27345,6 +28308,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									rbd: {
 										description: """
 											rbd represents a Rados Block Device mount on the host that shares a pod's lifetime.
+
 											Deprecated: RBD is deprecated and the in-tree rbd type is no longer supported.
 											"""
 										properties: {
@@ -27409,7 +28373,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -27439,6 +28403,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									scaleIO: {
 										description: """
 											scaleIO represents a ScaleIO persistent volume attached and mounted on Kubernetes nodes.
+
 											Deprecated: ScaleIO is deprecated and the in-tree scaleIO type is no longer supported.
 											"""
 										properties: {
@@ -27475,7 +28440,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -27516,8 +28481,8 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										required: [
 											"gateway",
-											"secretRef",
 											"system",
+											"volumeName",
 										]
 										type: "object"
 									}
@@ -27544,7 +28509,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												description: """
 													defaultUser is Optional: The owner UID of the created files by default.
 													The defaultUser field is only used as a fallback when the item-level user field is unset.
-													(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+													(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 													"""
 												format: "int64"
 												type:   "integer"
@@ -27591,7 +28556,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															description: """
 																user is Optional: The owner UID of the created file.
 																If specified, the item-level user field takes precedence over defaultUser.
-																(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																"""
 															format: "int64"
 															type:   "integer"
@@ -27622,7 +28587,8 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									storageos: {
 										description: """
-											storageOS represents a StorageOS volume attached and mounted on Kubernetes nodes.
+											storageos represents a StorageOS volume attached and mounted on Kubernetes nodes.
+
 											Deprecated: StorageOS is deprecated and the in-tree storageos type is no longer supported.
 											"""
 										properties: {
@@ -27649,7 +28615,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -27679,11 +28645,13 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												type: "string"
 											}
 										}
-										type: "object"
+										required: ["volumeName"]
+										type:     "object"
 									}
 									vsphereVolume: {
 										description: """
 											vsphereVolume represents a vSphere volume attached and mounted on kubelets host machine.
+
 											Deprecated: VsphereVolume is deprecated. All operations for the in-tree vsphereVolume type
 											are redirected to the csi.vsphere.vmware.com CSI driver.
 											"""
@@ -27774,10 +28742,10 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 								description: "ReadinessProbe represents the pod's readiness probe."
 								properties: {
 									exec: {
-										description: "Exec specifies a command to execute in the container."
+										description: "exec specifies a command to execute in the container."
 										properties: command: {
 											description: """
-												Command is the command line to execute inside the container, the working directory for the
+												command is the command line to execute inside the container, the working directory for the
 												command  is root ('/') in the container's filesystem. The command is simply exec'd, it is
 												not run inside a shell, so traditional shell instructions ('|', etc) won't work. To use
 												a shell, you need to explicitly call out to that shell.
@@ -27791,14 +28759,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									failureThreshold: {
 										description: """
-											Minimum consecutive failures for the probe to be considered failed after having succeeded.
+											failureThreshold is the minimum consecutive failures for the probe to be considered failed after having succeeded.
 											Defaults to 3. Minimum value is 1.
 											"""
 										format: "int32"
 										type:   "integer"
 									}
 									grpc: {
-										description: "GRPC specifies a GRPC HealthCheckRequest."
+										description: "grpc specifies a GRPC HealthCheckRequest."
 										properties: {
 											mode: {
 												description: """
@@ -27810,14 +28778,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												type: "string"
 											}
 											port: {
-												description: "Port number of the gRPC service. Number must be in the range 1 to 65535."
+												description: "port is the number of the gRPC service. Number must be in the range 1 to 65535."
 												format:      "int32"
 												type:        "integer"
 											}
 											service: {
 												default: ""
 												description: """
-													Service is the name of the service to place in the gRPC HealthCheckRequest
+													service is the name of the service to place in the gRPC HealthCheckRequest
 													(see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
 
 													If this is not specified, the default behavior is defined by gRPC.
@@ -27829,29 +28797,29 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										type:     "object"
 									}
 									httpGet: {
-										description: "HTTPGet specifies an HTTP GET request to perform."
+										description: "httpGet specifies an HTTP GET request to perform."
 										properties: {
 											host: {
 												description: """
-													Host name to connect to, defaults to the pod IP. You probably want to set
+													host is the host name to connect to, defaults to the pod IP. You probably want to set
 													"Host" in httpHeaders instead.
 													"""
 												type: "string"
 											}
 											httpHeaders: {
-												description: "Custom headers to set in the request. HTTP allows repeated headers."
+												description: "httpHeaders are the custom headers to set in the request. HTTP allows repeated headers."
 												items: {
 													description: "HTTPHeader describes a custom header to be used in HTTP probes"
 													properties: {
 														name: {
 															description: """
-																The header field name.
+																name is the header field name.
 																This will be canonicalized upon output, so case-variant names will be understood as the same header.
 																"""
 															type: "string"
 														}
 														value: {
-															description: "The header field value"
+															description: "value is the header field value"
 															type:        "string"
 														}
 													}
@@ -27865,7 +28833,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												"x-kubernetes-list-type": "atomic"
 											}
 											path: {
-												description: "Path to access on the HTTP server."
+												description: "path is the path to access on the HTTP server."
 												type:        "string"
 											}
 											port: {
@@ -27875,7 +28843,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													type: "string"
 												}]
 												description: """
-													Name or number of the port to access on the container.
+													port is the name or number of the port to access on the container.
 													Number must be in the range 1 to 65535.
 													Name must be an IANA_SVC_NAME.
 													"""
@@ -27883,14 +28851,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											}
 											protocol: {
 												description: """
-													Protocol selects the wire protocol for the probe connection.
+													protocol selects the wire protocol for the probe connection.
 													Nil defaults to HTTP/1.1.
 													"""
 												type: "string"
 											}
 											scheme: {
 												description: """
-													Scheme to use for connecting to the host.
+													scheme is the scheme to use for connecting to the host.
 													Defaults to HTTP.
 													"""
 												type: "string"
@@ -27901,7 +28869,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									initialDelaySeconds: {
 										description: """
-											Number of seconds after the container has started before liveness probes are initiated.
+											initialDelaySeconds is the number of seconds after the container has started before liveness probes are initiated.
 											More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 											"""
 										format: "int32"
@@ -27909,7 +28877,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									periodSeconds: {
 										description: """
-											How often (in seconds) to perform the probe.
+											periodSeconds is how often (in seconds) to perform the probe.
 											Default to 10 seconds. Minimum value is 1.
 											"""
 										format: "int32"
@@ -27917,17 +28885,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									successThreshold: {
 										description: """
-											Minimum consecutive successes for the probe to be considered successful after having failed.
+											successThreshold is the minimum consecutive successes for the probe to be considered successful after having failed.
 											Defaults to 1. Must be 1 for liveness and startup. Minimum value is 1.
 											"""
 										format: "int32"
 										type:   "integer"
 									}
 									tcpSocket: {
-										description: "TCPSocket specifies a connection to a TCP port."
+										description: "tcpSocket specifies a connection to a TCP port."
 										properties: {
 											host: {
-												description: "Optional: Host name to connect to, defaults to the pod IP."
+												description: "host is the optional host name to connect to, defaults to the pod IP."
 												type:        "string"
 											}
 											port: {
@@ -27937,7 +28905,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													type: "string"
 												}]
 												description: """
-													Number or name of the port to access on the container.
+													port is the number or name of the port to access on the container.
 													Number must be in the range 1 to 65535.
 													Name must be an IANA_SVC_NAME.
 													"""
@@ -27949,7 +28917,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									terminationGracePeriodSeconds: {
 										description: """
-											Optional duration in seconds the pod needs to terminate gracefully upon probe failure.
+											terminationGracePeriodSeconds is the optional duration in seconds the pod needs to terminate gracefully upon probe failure.
 											The grace period is the duration in seconds after the processes running in the pod are sent
 											a termination signal and the time when the processes are forcibly halted with a kill signal.
 											Set this value longer than the expected cleanup time for your process.
@@ -27965,7 +28933,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									timeoutSeconds: {
 										description: """
-											Number of seconds after which the probe times out.
+											timeoutSeconds is the number of seconds after which the probe times out.
 											Defaults to 1 second. Minimum value is 1.
 											More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 											"""
@@ -27980,11 +28948,8 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 								properties: {
 									claims: {
 										description: """
-											Claims lists the names of resources, defined in spec.resourceClaims,
+											claims lists the names of resources, defined in spec.resourceClaims,
 											that are used by this container.
-
-											This field depends on the
-											DynamicResourceAllocation feature gate.
 
 											This field is immutable. It can only be set for containers.
 											"""
@@ -27993,7 +28958,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											properties: {
 												name: {
 													description: """
-														Name must match the name of one entry in pod.spec.resourceClaims of
+														name must match the name of one entry in pod.spec.resourceClaims of
 														the Pod where this field is used. It makes that resource available
 														inside a container.
 														"""
@@ -28001,7 +28966,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												request: {
 													description: """
-														Request is the name chosen for a request in the referenced claim.
+														request is the name chosen for a request in the referenced claim.
 														If empty, everything from the claim is made available, otherwise
 														only the result of this request.
 														"""
@@ -28026,8 +28991,12 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											"x-kubernetes-int-or-string": true
 										}
 										description: """
-											Limits describes the maximum amount of compute resources allowed.
-											More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+											limits describes the maximum amount of compute resources allowed.
+											For kubelet cgroup enforcement:
+											- cpu and memory: a limit of 0 is treated the same as an unspecified limit. If
+											  neither the container nor the pod specifies a limit, the resource is not limited.
+											- hugepages: an unspecified limit is treated the same as a limit of 0.
+											More details: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 											"""
 										type: "object"
 									}
@@ -28042,7 +29011,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											"x-kubernetes-int-or-string": true
 										}
 										description: """
-											Requests describes the minimum amount of compute resources required.
+											requests describes the minimum amount of compute resources required.
 											If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 											otherwise to an implementation-defined value. Requests cannot exceed Limits.
 											More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -28099,7 +29068,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									fsGroup: {
 										description: """
-											A special supplemental group that applies to all containers in a pod.
+											fsGroup is a special supplemental group that applies to all containers in a pod.
 											Some volume types allow the Kubelet to change the ownership of that volume
 											to be owned by the pod:
 
@@ -28127,7 +29096,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									runAsGroup: {
 										description: """
-											The GID to run the entrypoint of the container process.
+											runAsGroup is the GID to run the entrypoint of the container process.
 											Uses runtime default if unset.
 											May also be set in SecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence
@@ -28139,7 +29108,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									runAsNonRoot: {
 										description: """
-											Indicates that the container must run as a non-root user.
+											runAsNonRoot indicates that the container must run as a non-root user.
 											If true, the Kubelet will validate the image at runtime to ensure that it
 											does not run as UID 0 (root) and fail to start the container if it does.
 											If unset or false, no such validation will be performed.
@@ -28150,7 +29119,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									runAsUser: {
 										description: """
-											The UID to run the entrypoint of the container process.
+											runAsUser is the UID to run the entrypoint of the container process.
 											Defaults to user specified in image metadata if unspecified.
 											May also be set in SecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence
@@ -28187,7 +29156,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									seLinuxOptions: {
 										description: """
-											The SELinux context to be applied to all containers.
+											seLinuxOptions is the SELinux context to be applied to all containers.
 											If unspecified, the container runtime will allocate a random SELinux context for each
 											container.  May also be set in SecurityContext.  If set in
 											both SecurityContext and PodSecurityContext, the value specified in SecurityContext
@@ -28196,19 +29165,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											"""
 										properties: {
 											level: {
-												description: "Level is SELinux level label that applies to the container."
+												description: "level is SELinux level label that applies to the container."
 												type:        "string"
 											}
 											role: {
-												description: "Role is a SELinux role label that applies to the container."
+												description: "role is a SELinux role label that applies to the container."
 												type:        "string"
 											}
 											type: {
-												description: "Type is a SELinux type label that applies to the container."
+												description: "type is a SELinux type label that applies to the container."
 												type:        "string"
 											}
 											user: {
-												description: "User is a SELinux user label that applies to the container."
+												description: "user is a SELinux user label that applies to the container."
 												type:        "string"
 											}
 										}
@@ -28216,7 +29185,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									seccompProfile: {
 										description: """
-											The seccomp options to use by the containers in this pod.
+											seccompProfile is the seccomp options to use by the containers in this pod.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
 										properties: {
@@ -28229,6 +29198,64 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													"""
 												type: "string"
 											}
+											oci: {
+												description: """
+													oci specifies a seccomp profile stored as an artifact in an OCI registry.
+													The container runtime merges the profile with a base profile, so the
+													effective profile permits an operation only if both permit it.
+													Must be set if type is "OCI". Must NOT be set for any other type.
+													This is an alpha field and requires enabling the SecurityProfileOCI feature gate.
+													"""
+												properties: {
+													baseProfile: {
+														description: """
+															baseProfile optionally specifies the base profile that the container
+															runtime merges with the OCI profile. The effective profile permits an
+															operation only if both permit it. When omitted, the container runtime
+															default profile is the base; a Localhost base profile takes its place.
+															"""
+														properties: {
+															localhostProfile: {
+																description: """
+																	localhostProfile indicates a base profile defined in a file on the node
+																	should be used. The profile must be preconfigured on the node to work.
+																	Must be a non-empty descending path, relative to the kubelet's configured seccomp profile location,
+																	of at most 4096 characters.
+																	Must be set if type is "Localhost". Must NOT be set for any other type.
+																	"""
+																type: "string"
+															}
+															type: {
+																description: """
+																	type indicates which kind of base profile will be applied.
+																	Valid options are:
+
+																	Localhost - a profile defined in a file on the node should be used.
+																	RuntimeDefault - the container runtime default profile should be used.
+																	"""
+																type: "string"
+															}
+														}
+														required: ["type"]
+														type:     "object"
+													}
+													ref: {
+														description: """
+															ref is the OCI reference of the profile.
+															It must be a digest-pinned reference in canonical form,
+															registry/repository@<algorithm>:<digest>, with the registry spelled out
+															(for example docker.io/library/profile, not profile or docker.io/profile).
+															Tags are rejected. The digest algorithm must be sha256, sha384, or sha512.
+															The maximum length is 1024 characters.
+															Pull secrets are assembled in the same way as for the container image by
+															looking up node credentials, service account image pull secrets, and pod spec image pull secrets.
+															"""
+														type: "string"
+													}
+												}
+												required: ["ref"]
+												type:     "object"
+											}
 											type: {
 												description: """
 													type indicates which kind of seccomp profile will be applied.
@@ -28237,6 +29264,10 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													Localhost - a profile defined in a file on the node should be used.
 													RuntimeDefault - the container runtime default profile should be used.
 													Unconfined - no profile should be applied.
+													OCI - a profile pulled from an OCI registry should be used, merged with a
+													base profile (see oci.baseProfile). Privileged containers cannot use it,
+													whether it is set on the container or inherited from the pod. This is an
+													alpha value and requires enabling the SecurityProfileOCI feature gate.
 													"""
 												type: "string"
 											}
@@ -28246,7 +29277,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									supplementalGroups: {
 										description: """
-											A list of groups applied to the first process run in each container, in
+											supplementalGroups is a list of groups applied to the first process run in each container, in
 											addition to the container's primary GID and fsGroup (if specified).  If
 											the SupplementalGroupsPolicy feature is enabled, the
 											supplementalGroupsPolicy field determines whether these are in addition
@@ -28265,17 +29296,16 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									supplementalGroupsPolicy: {
 										description: """
-											Defines how supplemental groups of the first container processes are calculated.
+											supplementalGroupsPolicy defines how supplemental groups of the first container processes are calculated.
 											Valid values are "Merge" and "Strict". If not specified, "Merge" is used.
-											(Alpha) Using the field requires the SupplementalGroupsPolicy feature gate to be enabled
-											and the container runtime must implement support for this feature.
+											The container runtime must implement support for this feature.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
 										type: "string"
 									}
 									sysctls: {
 										description: """
-											Sysctls hold a list of namespaced sysctls used for the pod. Pods with unsupported
+											sysctls hold a list of namespaced sysctls used for the pod. Pods with unsupported
 											sysctls (by the container runtime) might fail to launch.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
@@ -28283,11 +29313,11 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											description: "Sysctl defines a kernel parameter to be set"
 											properties: {
 												name: {
-													description: "Name of a property to set"
+													description: "name of a property to set"
 													type:        "string"
 												}
 												value: {
-													description: "Value of a property to set"
+													description: "value of a property to set"
 													type:        "string"
 												}
 											}
@@ -28302,7 +29332,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									}
 									windowsOptions: {
 										description: """
-											The Windows specific settings applied to all containers.
+											windowsOptions is the Windows specific settings applied to all containers.
 											If unspecified, the options within a container's SecurityContext will be used.
 											If set in both SecurityContext and PodSecurityContext, the value specified in SecurityContext takes precedence.
 											Note that this field cannot be set when spec.os.name is linux.
@@ -28310,19 +29340,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										properties: {
 											gmsaCredentialSpec: {
 												description: """
-													GMSACredentialSpec is where the GMSA admission webhook
+													gmsaCredentialSpec is where the GMSA admission webhook
 													(https://github.com/kubernetes-sigs/windows-gmsa) inlines the contents of the
 													GMSA credential spec named by the GMSACredentialSpecName field.
 													"""
 												type: "string"
 											}
 											gmsaCredentialSpecName: {
-												description: "GMSACredentialSpecName is the name of the GMSA credential spec to use."
+												description: "gmsaCredentialSpecName is the name of the GMSA credential spec to use."
 												type:        "string"
 											}
 											hostProcess: {
 												description: """
-													HostProcess determines if a container should be run as a 'Host Process' container.
+													hostProcess determines if a container should be run as a 'Host Process' container.
 													All of a Pod's containers must have the same effective HostProcess value
 													(it is not allowed to have a mix of HostProcess containers and non-HostProcess containers).
 													In addition, if HostProcess is true then HostNetwork must also be set to true.
@@ -28331,7 +29361,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											}
 											runAsUserName: {
 												description: """
-													The UserName in Windows to run the entrypoint of the container process.
+													runAsUserName is the UserName in Windows to run the entrypoint of the container process.
 													Defaults to the user specified in image metadata if unspecified.
 													May also be set in PodSecurityContext. If set in both SecurityContext and
 													PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -28393,21 +29423,21 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 									properties: {
 										effect: {
 											description: """
-												Effect indicates the taint effect to match. Empty means match all taint effects.
+												effect indicates the taint effect to match. Empty means match all taint effects.
 												When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.
 												"""
 											type: "string"
 										}
 										key: {
 											description: """
-												Key is the taint key that the toleration applies to. Empty means match all taint keys.
+												key is the taint key that the toleration applies to. Empty means match all taint keys.
 												If the key is empty, operator must be Exists; this combination means to match all values and all keys.
 												"""
 											type: "string"
 										}
 										operator: {
 											description: """
-												Operator represents a key's relationship to the value.
+												operator represents a key's relationship to the value.
 												Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal.
 												Exists is equivalent to wildcard for value, so that a pod can
 												tolerate all taints of a particular category.
@@ -28417,7 +29447,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										tolerationSeconds: {
 											description: """
-												TolerationSeconds represents the period of time the toleration (which must be
+												tolerationSeconds represents the period of time the toleration (which must be
 												of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default,
 												it is not set, which means tolerate the taint forever (do not evict). Zero and
 												negative values will be treated as 0 (evict immediately) by the system.
@@ -28427,7 +29457,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										value: {
 											description: """
-												Value is the taint value the toleration matches to.
+												value is the taint value the toleration matches to.
 												If the operator is Exists, the value should be empty, otherwise just a regular string.
 												"""
 											type: "string"
@@ -28446,6 +29476,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											description: """
 												awsElasticBlockStore represents an AWS Disk resource that is attached to a
 												kubelet's host machine and then exposed to the pod.
+
 												Deprecated: AWSElasticBlockStore is deprecated. All operations for the in-tree
 												awsElasticBlockStore type are redirected to the ebs.csi.aws.com CSI driver.
 												More info: https://kubernetes.io/docs/concepts/storage/volumes#awselasticblockstore
@@ -28491,6 +29522,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										azureDisk: {
 											description: """
 												azureDisk represents an Azure Data Disk mount on the host and bind mount to the pod.
+
 												Deprecated: AzureDisk is deprecated. All operations for the in-tree azureDisk type
 												are redirected to the disk.csi.azure.com CSI driver.
 												"""
@@ -28538,6 +29570,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										azureFile: {
 											description: """
 												azureFile represents an Azure File Service mount on the host and bind mount to the pod.
+
 												Deprecated: AzureFile is deprecated. All operations for the in-tree azureFile type
 												are redirected to the file.csi.azure.com CSI driver.
 												"""
@@ -28566,7 +29599,8 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										cephfs: {
 											description: """
-												cephFS represents a Ceph FS mount on the host that shares a pod's lifetime.
+												cephfs represents a Ceph FS mount on the host that shares a pod's lifetime.
+
 												Deprecated: CephFS is deprecated and the in-tree cephfs type is no longer supported.
 												"""
 											properties: {
@@ -28606,7 +29640,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -28631,6 +29665,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										cinder: {
 											description: """
 												cinder represents a cinder volume attached and mounted on kubelets host machine.
+
 												Deprecated: Cinder is deprecated. All operations for the in-tree cinder type
 												are redirected to the cinder.csi.openstack.org CSI driver.
 												More info: https://examples.k8s.io/mysql-cinder-pd/README.md
@@ -28661,7 +29696,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -28703,7 +29738,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
@@ -28750,7 +29785,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																description: """
 																	user is Optional: The owner UID of the created file.
 																	If specified, the item-level user field takes precedence over defaultUser.
-																	(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																	(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																	"""
 																format: "int64"
 																type:   "integer"
@@ -28768,7 +29803,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -28813,7 +29848,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -28848,7 +29883,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											properties: {
 												defaultMode: {
 													description: """
-														Optional: mode bits to use on created files by default. Must be a
+														defaultMode is mode bits to use on created files by default. Must be a
 														Optional: mode bits used to set permissions on created files by default.
 														Must be an octal value between 0000 and 0777 or a decimal value between 0 and 511.
 														YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
@@ -28864,25 +29899,25 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
 												}
 												items: {
-													description: "Items is a list of downward API volume file"
+													description: "items is a list of downward API volume file"
 													items: {
 														description: "DownwardAPIVolumeFile represents information to create the file containing the pod field"
 														properties: {
 															fieldRef: {
-																description: "Required: Selects a field of the pod: only annotations, labels, name, namespace and uid are supported."
+																description: "fieldRef selects a field of the pod: only annotations, labels, name, namespace and uid are supported. Required."
 																properties: {
 																	apiVersion: {
-																		description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+																		description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 																		type:        "string"
 																	}
 																	fieldPath: {
-																		description: "Path of the field to select in the specified API version."
+																		description: "fieldPath is the path of the field to select in the specified API version."
 																		type:        "string"
 																	}
 																}
@@ -28892,7 +29927,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															}
 															mode: {
 																description: """
-																	Optional: mode bits used to set permissions on this file, must be an octal value
+																	mode is optional: mode bits used to set permissions on this file, must be an octal value
 																	between 0000 and 0777 or a decimal value between 0 and 511.
 																	YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
 																	If not specified, the volume defaultMode will be used.
@@ -28903,17 +29938,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																type:   "integer"
 															}
 															path: {
-																description: "Required: Path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
+																description: "path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
 																type:        "string"
 															}
 															resourceFieldRef: {
 																description: """
-																	Selects a resource of the container: only resources limits and requests
+																	resourceFieldRef selects a resource of the container: only resources limits and requests
 																	(limits.cpu, limits.memory, requests.cpu and requests.memory) are currently supported.
 																	"""
 																properties: {
 																	containerName: {
-																		description: "Container name: required for volumes, optional for env vars"
+																		description: "containerName is the name of the container: required for volumes, optional for env vars"
 																		type:        "string"
 																	}
 																	divisor: {
@@ -28922,12 +29957,15 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		}, {
 																			type: "string"
 																		}]
-																		description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+																		description: """
+																			divisor optionally indicates how the resource from the container should be scaled.
+																			If unset or 0, the resource is not scaled (divisor is treated as 1).
+																			"""
 																		pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 																		"x-kubernetes-int-or-string": true
 																	}
 																	resource: {
-																		description: "Required: resource to select"
+																		description: "resource is the resource to select"
 																		type:        "string"
 																	}
 																}
@@ -28939,7 +29977,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																description: """
 																	user is Optional: The owner UID of the created file.
 																	If specified, the item-level user field takes precedence over defaultUser.
-																	(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																	(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																	"""
 																format: "int64"
 																type:   "integer"
@@ -29032,7 +30070,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												"""
 											properties: volumeClaimTemplate: {
 												description: """
-													Will be used to create a stand-alone PVC to provision the volume.
+													volumeClaimTemplate will be used to create a stand-alone PVC to provision the volume.
 													The pod in which this EphemeralVolumeSource is embedded will be the
 													owner of the PVC, i.e. the PVC will be deleted together with the
 													pod.  The name of the PVC will be `<pod name>-<volume name>` where
@@ -29057,7 +30095,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												properties: {
 													metadata: {
 														description: """
-															May contain labels and annotations that will be copied into the PVC
+															metadata may contain labels and annotations that will be copied into the PVC
 															when creating it. No other fields are allowed and will be rejected during
 															validation.
 															"""
@@ -29081,7 +30119,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													}
 													spec: {
 														description: """
-															The specification for the PersistentVolumeClaim. The entire content is
+															spec is the specification for the PersistentVolumeClaim. The entire content is
 															copied unchanged into the PVC that gets created from this
 															template. The same fields as in a PersistentVolumeClaim
 															are also valid here.
@@ -29110,18 +30148,18 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																properties: {
 																	apiGroup: {
 																		description: """
-																			APIGroup is the group for the resource being referenced.
+																			apiGroup is the group for the resource being referenced.
 																			If APIGroup is not specified, the specified Kind must be in the core API group.
 																			For any other third-party types, APIGroup is required.
 																			"""
 																		type: "string"
 																	}
 																	kind: {
-																		description: "Kind is the type of resource being referenced"
+																		description: "kind is the type of resource being referenced"
 																		type:        "string"
 																	}
 																	name: {
-																		description: "Name is the name of resource being referenced"
+																		description: "name is the name of resource being referenced"
 																		type:        "string"
 																	}
 																}
@@ -29160,23 +30198,23 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																properties: {
 																	apiGroup: {
 																		description: """
-																			APIGroup is the group for the resource being referenced.
+																			apiGroup is the group for the resource being referenced.
 																			If APIGroup is not specified, the specified Kind must be in the core API group.
 																			For any other third-party types, APIGroup is required.
 																			"""
 																		type: "string"
 																	}
 																	kind: {
-																		description: "Kind is the type of resource being referenced"
+																		description: "kind is the type of resource being referenced"
 																		type:        "string"
 																	}
 																	name: {
-																		description: "Name is the name of resource being referenced"
+																		description: "name is the name of resource being referenced"
 																		type:        "string"
 																	}
 																	namespace: {
 																		description: """
-																			Namespace is the namespace of resource being referenced
+																			namespace is the namespace of resource being referenced
 																			Note that when a namespace is specified, a gateway.networking.k8s.io/ReferenceGrant object is required in the referent namespace to allow that namespace's owner to accept the reference. See the ReferenceGrant documentation for details.
 																			(Alpha) This field requires the CrossNamespaceVolumeDataSource feature gate to be enabled.
 																			"""
@@ -29209,7 +30247,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																			"x-kubernetes-int-or-string": true
 																		}
 																		description: """
-																			Limits describes the maximum amount of compute resources allowed.
+																			limits describes the maximum amount of compute resources allowed.
 																			More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 																			"""
 																		type: "object"
@@ -29225,7 +30263,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																			"x-kubernetes-int-or-string": true
 																		}
 																		description: """
-																			Requests describes the minimum amount of compute resources required.
+																			requests describes the minimum amount of compute resources required.
 																			If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 																			otherwise to an implementation-defined value. Requests cannot exceed Limits.
 																			More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -29331,7 +30369,8 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												required: ["spec"]
 												type:     "object"
 											}
-											type: "object"
+											required: ["volumeClaimTemplate"]
+											type:     "object"
 										}
 										fc: {
 											description: "fc represents a Fibre Channel resource that is attached to a kubelet's host machine and then exposed to the pod."
@@ -29378,6 +30417,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											description: """
 												flexVolume represents a generic volume resource that is
 												provisioned/attached using an exec based plugin.
+
 												Deprecated: FlexVolume is deprecated. Consider using a CSIDriver instead.
 												"""
 											properties: {
@@ -29416,7 +30456,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -29434,6 +30474,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										flocker: {
 											description: """
 												flocker represents a Flocker volume attached to a kubelet's host machine. This depends on the Flocker control service being running.
+
 												Deprecated: Flocker is deprecated and the in-tree flocker type is no longer supported.
 												"""
 											properties: {
@@ -29455,6 +30496,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											description: """
 												gcePersistentDisk represents a GCE Disk resource that is attached to a
 												kubelet's host machine and then exposed to the pod.
+
 												Deprecated: GCEPersistentDisk is deprecated. All operations for the in-tree
 												gcePersistentDisk type are redirected to the pd.csi.storage.gke.io CSI driver.
 												More info: https://kubernetes.io/docs/concepts/storage/volumes#gcepersistentdisk
@@ -29502,6 +30544,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										gitRepo: {
 											description: """
 												gitRepo represents a git repository at a particular revision.
+
 												Deprecated: GitRepo is deprecated. To provision a container with a git repo, mount an
 												EmptyDir into an InitContainer that clones the repo using git, then mount the EmptyDir
 												into the Pod's container.
@@ -29531,6 +30574,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										glusterfs: {
 											description: """
 												glusterfs represents a Glusterfs mount on the host that shares a pod's lifetime.
+
 												Deprecated: Glusterfs is deprecated and the in-tree glusterfs type is no longer supported.
 												"""
 											properties: {
@@ -29609,7 +30653,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											properties: {
 												pullPolicy: {
 													description: """
-														Policy for pulling OCI objects. Possible values are:
+														pullPolicy is the policy for pulling OCI objects. Possible values are:
 														Always: the kubelet always attempts to pull the reference. Container creation will fail If the pull fails.
 														Never: the kubelet never pulls the reference and only uses a local image or artifact. Container creation will fail if the reference isn't present.
 														IfNotPresent: the kubelet pulls if the reference isn't already present on disk. Container creation will fail if the reference isn't present and the pull fails.
@@ -29619,7 +30663,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 												}
 												reference: {
 													description: """
-														Required: Image or artifact reference to be used.
+														reference is required: Image or artifact reference to be used.
 														Behaves in the same way as pod.spec.containers[*].image.
 														Pull secrets will be assembled in the same way as for the container image by looking up node credentials, SA image pull secrets, and pod spec image pull secrets.
 														More info: https://kubernetes.io/docs/concepts/containers/images
@@ -29701,7 +30745,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -29722,7 +30766,6 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											}
 											required: [
 												"iqn",
-												"lun",
 												"targetPortal",
 											]
 											type: "object"
@@ -29772,7 +30815,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										persistentVolumeClaim: {
 											description: """
-												persistentVolumeClaimVolumeSource represents a reference to a
+												persistentVolumeClaim represents a reference to a
 												PersistentVolumeClaim in the same namespace.
 												More info: https://kubernetes.io/docs/concepts/storage/persistent-volumes#persistentvolumeclaims
 												"""
@@ -29798,6 +30841,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										photonPersistentDisk: {
 											description: """
 												photonPersistentDisk represents a PhotonController persistent disk attached and mounted on kubelets host machine.
+
 												Deprecated: PhotonPersistentDisk is deprecated and the in-tree photonPersistentDisk type is no longer supported.
 												"""
 											properties: {
@@ -29820,13 +30864,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										portworxVolume: {
 											description: """
 												portworxVolume represents a portworx volume attached and mounted on kubelets host machine.
+
 												Deprecated: PortworxVolume is deprecated. All operations for the in-tree portworxVolume type
 												are redirected to the pxd.portworx.com CSI driver.
 												"""
 											properties: {
 												fsType: {
 													description: """
-														fSType represents the filesystem type to mount
+														fsType represents the filesystem type to mount
 														Must be a filesystem type supported by the host operating system.
 														Ex. "ext4", "xfs". Implicitly inferred to be "ext4" if unspecified.
 														"""
@@ -29866,7 +30911,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
@@ -29884,7 +30929,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 														properties: {
 															clusterTrustBundle: {
 																description: """
-																	ClusterTrustBundle allows a pod to access the `.spec.trustBundle` field
+																	clusterTrustBundle allows a pod to access the `.spec.trustBundle` field
 																	of ClusterTrustBundle objects in an auto-updating file.
 
 																	Alpha, gated by the ClusterTrustBundleProjection feature gate.
@@ -29901,7 +30946,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																properties: {
 																	labelSelector: {
 																		description: """
-																			Select all ClusterTrustBundles that match this label selector.  Only has
+																			labelSelector selects all ClusterTrustBundles that match this label selector.  Only has
 																			effect if signerName is set.  Mutually-exclusive with name.  If unset,
 																			interpreted as "match nothing".  If set but empty, interpreted as "match
 																			everything".
@@ -29962,14 +31007,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	}
 																	name: {
 																		description: """
-																			Select a single ClusterTrustBundle by object name.  Mutually-exclusive
+																			name selects a single ClusterTrustBundle by object name.  Mutually-exclusive
 																			with signerName and labelSelector.
 																			"""
 																		type: "string"
 																	}
 																	optional: {
 																		description: """
-																			If true, don't block pod startup if the referenced ClusterTrustBundle(s)
+																			optional indicates that if true, don't block pod startup if the referenced ClusterTrustBundle(s)
 																			aren't available.  If using name, then the named ClusterTrustBundle is
 																			allowed not to exist.  If using signerName, then the combination of
 																			signerName and labelSelector is allowed to match zero
@@ -29978,12 +31023,12 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		type: "boolean"
 																	}
 																	path: {
-																		description: "Relative path from the volume root to write the bundle."
+																		description: "path is the relative path from the volume root to write the bundle."
 																		type:        "string"
 																	}
 																	signerName: {
 																		description: """
-																			Select all ClusterTrustBundles that match this signer name.
+																			signerName selects all ClusterTrustBundles that match this signer name.
 																			Mutually-exclusive with name.  The contents of all selected
 																			ClusterTrustBundles will be unified and deduplicated.
 																			"""
@@ -29993,7 +31038,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		description: """
 																			user is Optional: The owner UID of the created file.
 																			If specified, the item-level user field takes precedence over defaultUser.
-																			(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																			(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																			"""
 																		format: "int64"
 																		type:   "integer"
@@ -30047,7 +31092,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																					description: """
 																						user is Optional: The owner UID of the created file.
 																						If specified, the item-level user field takes precedence over defaultUser.
-																						(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																						(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																						"""
 																					format: "int64"
 																					type:   "integer"
@@ -30065,7 +31110,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -30084,19 +31129,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															downwardAPI: {
 																description: "downwardAPI information about the downwardAPI data to project"
 																properties: items: {
-																	description: "Items is a list of DownwardAPIVolume file"
+																	description: "items is a list of DownwardAPIVolume file"
 																	items: {
 																		description: "DownwardAPIVolumeFile represents information to create the file containing the pod field"
 																		properties: {
 																			fieldRef: {
-																				description: "Required: Selects a field of the pod: only annotations, labels, name, namespace and uid are supported."
+																				description: "fieldRef selects a field of the pod: only annotations, labels, name, namespace and uid are supported. Required."
 																				properties: {
 																					apiVersion: {
-																						description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+																						description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 																						type:        "string"
 																					}
 																					fieldPath: {
-																						description: "Path of the field to select in the specified API version."
+																						description: "fieldPath is the path of the field to select in the specified API version."
 																						type:        "string"
 																					}
 																				}
@@ -30106,7 +31151,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																			}
 																			mode: {
 																				description: """
-																					Optional: mode bits used to set permissions on this file, must be an octal value
+																					mode is optional: mode bits used to set permissions on this file, must be an octal value
 																					between 0000 and 0777 or a decimal value between 0 and 511.
 																					YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
 																					If not specified, the volume defaultMode will be used.
@@ -30117,17 +31162,17 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																				type:   "integer"
 																			}
 																			path: {
-																				description: "Required: Path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
+																				description: "path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
 																				type:        "string"
 																			}
 																			resourceFieldRef: {
 																				description: """
-																					Selects a resource of the container: only resources limits and requests
+																					resourceFieldRef selects a resource of the container: only resources limits and requests
 																					(limits.cpu, limits.memory, requests.cpu and requests.memory) are currently supported.
 																					"""
 																				properties: {
 																					containerName: {
-																						description: "Container name: required for volumes, optional for env vars"
+																						description: "containerName is the name of the container: required for volumes, optional for env vars"
 																						type:        "string"
 																					}
 																					divisor: {
@@ -30136,12 +31181,15 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																						}, {
 																							type: "string"
 																						}]
-																						description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+																						description: """
+																							divisor optionally indicates how the resource from the container should be scaled.
+																							If unset or 0, the resource is not scaled (divisor is treated as 1).
+																							"""
 																						pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 																						"x-kubernetes-int-or-string": true
 																					}
 																					resource: {
-																						description: "Required: resource to select"
+																						description: "resource is the resource to select"
 																						type:        "string"
 																					}
 																				}
@@ -30153,7 +31201,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																				description: """
 																					user is Optional: The owner UID of the created file.
 																					If specified, the item-level user field takes precedence over defaultUser.
-																					(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																					(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																					"""
 																				format: "int64"
 																				type:   "integer"
@@ -30169,7 +31217,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 															}
 															podCertificate: {
 																description: """
-																	Projects an auto-rotating credential bundle (private key and certificate
+																	podCertificate projects an auto-rotating credential bundle (private key and certificate
 																	chain) that the pod can use either as a TLS client or server.
 
 																	Kubelet generates a private key and uses it to send a
@@ -30207,7 +31255,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																properties: {
 																	certificateChainPath: {
 																		description: """
-																			Write the certificate chain at this path in the projected volume.
+																			certificateChainPath is the path to write the certificate chain at this path in the projected volume.
 
 																			Most applications should use credentialBundlePath.  When using keyPath
 																			and certificateChainPath, your application needs to check that the key
@@ -30218,7 +31266,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	}
 																	credentialBundlePath: {
 																		description: """
-																			Write the credential bundle at this path in the projected volume.
+																			credentialBundlePath is the path to write the credential bundle at in the projected volume.
 
 																			The credential bundle is a single file that contains multiple PEM blocks.
 																			The first PEM block is a PRIVATE KEY block, containing a PKCS#8 private
@@ -30236,7 +31284,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	}
 																	keyPath: {
 																		description: """
-																			Write the key at this path in the projected volume.
+																			keyPath is the path to write the key at in the projected volume.
 
 																			Most applications should use credentialBundlePath.  When using keyPath
 																			and certificateChainPath, your application needs to check that the key
@@ -30247,10 +31295,12 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	}
 																	keyType: {
 																		description: """
-																			The type of keypair Kubelet will generate for the pod.
+																			keyType is the type of keypair Kubelet will generate for the pod.
 
 																			Valid values are "RSA3072", "RSA4096", "ECDSAP256", "ECDSAP384",
-																			"ECDSAP521", and "ED25519".
+																			"ECDSAP521", "ED25519", "MLDSA44", "MLDSA65", and "MLDSA87".
+
+																			MLDSA key types are only allowed when the PodCertificateMLDSA feature gate is enabled.
 																			"""
 																		type: "string"
 																	}
@@ -30276,14 +31326,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		type:   "integer"
 																	}
 																	signerName: {
-																		description: "Kubelet's generated CSRs will be addressed to this signer."
+																		description: "signerName is the name of the signer. Kubelet's generated CSRs will be addressed to this signer."
 																		type:        "string"
 																	}
 																	user: {
 																		description: """
 																			user is Optional: The owner UID of the created file.
 																			If specified, the item-level user field takes precedence over defaultUser.
-																			(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																			(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																			"""
 																		format: "int64"
 																		type:   "integer"
@@ -30359,7 +31409,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																					description: """
 																						user is Optional: The owner UID of the created file.
 																						If specified, the item-level user field takes precedence over defaultUser.
-																						(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																						(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																						"""
 																					format: "int64"
 																					type:   "integer"
@@ -30377,7 +31427,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -30428,7 +31478,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																		description: """
 																			user is Optional: The owner UID of the created file.
 																			If specified, the item-level user field takes precedence over defaultUser.
-																			(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																			(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																			"""
 																		format: "int64"
 																		type:   "integer"
@@ -30449,6 +31499,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										quobyte: {
 											description: """
 												quobyte represents a Quobyte mount on the host that shares a pod's lifetime.
+
 												Deprecated: Quobyte is deprecated and the in-tree quobyte type is no longer supported.
 												"""
 											properties: {
@@ -30502,6 +31553,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										rbd: {
 											description: """
 												rbd represents a Rados Block Device mount on the host that shares a pod's lifetime.
+
 												Deprecated: RBD is deprecated and the in-tree rbd type is no longer supported.
 												"""
 											properties: {
@@ -30566,7 +31618,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -30596,6 +31648,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										scaleIO: {
 											description: """
 												scaleIO represents a ScaleIO persistent volume attached and mounted on Kubernetes nodes.
+
 												Deprecated: ScaleIO is deprecated and the in-tree scaleIO type is no longer supported.
 												"""
 											properties: {
@@ -30632,7 +31685,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -30673,8 +31726,8 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											}
 											required: [
 												"gateway",
-												"secretRef",
 												"system",
+												"volumeName",
 											]
 											type: "object"
 										}
@@ -30701,7 +31754,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
@@ -30748,7 +31801,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 																description: """
 																	user is Optional: The owner UID of the created file.
 																	If specified, the item-level user field takes precedence over defaultUser.
-																	(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																	(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																	"""
 																format: "int64"
 																type:   "integer"
@@ -30779,7 +31832,8 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										storageos: {
 											description: """
-												storageOS represents a StorageOS volume attached and mounted on Kubernetes nodes.
+												storageos represents a StorageOS volume attached and mounted on Kubernetes nodes.
+
 												Deprecated: StorageOS is deprecated and the in-tree storageos type is no longer supported.
 												"""
 											properties: {
@@ -30806,7 +31860,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -30836,11 +31890,13 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 													type: "string"
 												}
 											}
-											type: "object"
+											required: ["volumeName"]
+											type:     "object"
 										}
 										vsphereVolume: {
 											description: """
 												vsphereVolume represents a vSphere volume attached and mounted on kubelets host machine.
+
 												Deprecated: VsphereVolume is deprecated. All operations for the in-tree vsphereVolume type
 												are redirected to the csi.vsphere.vmware.com CSI driver.
 												"""
@@ -30894,7 +31950,7 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											"x-kubernetes-list-type": "set"
 										}
 										mountPath: {
-											description: "Path within the container at which the volume should be mounted."
+											description: "mountPath is the path within the container at which the volume should be mounted."
 											type:        "string"
 										}
 										mountPropagation: {
@@ -30909,19 +31965,19 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 											type: "string"
 										}
 										name: {
-											description: "This must match the Name of a Volume."
+											description: "name must match the Name of a Volume."
 											type:        "string"
 										}
 										readOnly: {
 											description: """
-												Mounted read-only if true, read-write otherwise (false or unspecified).
+												readOnly mounted read-only if true, read-write otherwise (false or unspecified).
 												Defaults to false.
 												"""
 											type: "boolean"
 										}
 										recursiveReadOnly: {
 											description: """
-												RecursiveReadOnly specifies whether read-only mounts should be handled
+												recursiveReadOnly specifies whether read-only mounts should be handled
 												recursively.
 
 												If ReadOnly is false, this field has no meaning and must be unspecified.
@@ -30942,14 +31998,14 @@ customresourcedefinition: "fluentbits.fluentbit.fluent.io": {
 										}
 										subPath: {
 											description: """
-												Path within the volume from which the container's volume should be mounted.
+												subPath is the path within the volume from which the container's volume should be mounted.
 												Defaults to "" (volume's root).
 												"""
 											type: "string"
 										}
 										subPathExpr: {
 											description: """
-												Expanded path within the volume from which the container's volume should be mounted.
+												subPathExpr is the expanded path within the volume from which the container's volume should be mounted.
 												Behaves similarly to SubPath but environment variable references $(VAR_NAME) are expanded using the container's environment.
 												Defaults to "" (volume's root).
 												SubPathExpr and SubPath are mutually exclusive.
@@ -31498,11 +32554,11 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 								description: "Pod's scheduling constraints."
 								properties: {
 									nodeAffinity: {
-										description: "Describes node affinity scheduling rules for the pod."
+										description: "nodeAffinity describes node affinity scheduling rules for the pod."
 										properties: {
 											preferredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													The scheduler will prefer to schedule pods to nodes that satisfy
+													preferredDuringSchedulingIgnoredDuringExecution specifies that the scheduler will prefer to schedule pods to nodes that satisfy
 													the affinity expressions specified by this field, but it may choose
 													a node that violates one or more of the expressions. The node that is
 													most preferred is the one with the greatest sum of weights, i.e.
@@ -31519,10 +32575,10 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														"""
 													properties: {
 														preference: {
-															description: "A node selector term, associated with the corresponding weight."
+															description: "preference is a node selector term, associated with the corresponding weight."
 															properties: {
 																matchExpressions: {
-																	description: "A list of node selector requirements by node's labels."
+																	description: "matchExpressions is a list of node selector requirements by node's labels."
 																	items: {
 																		description: """
 																			A node selector requirement is a selector that contains values, a key, and an operator
@@ -31530,19 +32586,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																			"""
 																		properties: {
 																			key: {
-																				description: "The label key that the selector applies to."
+																				description: "key is the label key that the selector applies to."
 																				type:        "string"
 																			}
 																			operator: {
 																				description: """
-																					Represents a key's relationship to a set of values.
+																					operator represents a key's relationship to a set of values.
 																					Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																					"""
 																				type: "string"
 																			}
 																			values: {
 																				description: """
-																					An array of string values. If the operator is In or NotIn,
+																					values is an array of string values. If the operator is In or NotIn,
 																					the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																					the values array must be empty. If the operator is Gt or Lt, the values
 																					array must have a single element, which will be interpreted as an integer.
@@ -31563,7 +32619,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	"x-kubernetes-list-type": "atomic"
 																}
 																matchFields: {
-																	description: "A list of node selector requirements by node's fields."
+																	description: "matchFields is a list of node selector requirements by node's fields."
 																	items: {
 																		description: """
 																			A node selector requirement is a selector that contains values, a key, and an operator
@@ -31571,19 +32627,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																			"""
 																		properties: {
 																			key: {
-																				description: "The label key that the selector applies to."
+																				description: "key is the label key that the selector applies to."
 																				type:        "string"
 																			}
 																			operator: {
 																				description: """
-																					Represents a key's relationship to a set of values.
+																					operator represents a key's relationship to a set of values.
 																					Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																					"""
 																				type: "string"
 																			}
 																			values: {
 																				description: """
-																					An array of string values. If the operator is In or NotIn,
+																					values is an array of string values. If the operator is In or NotIn,
 																					the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																					the values array must be empty. If the operator is Gt or Lt, the values
 																					array must have a single element, which will be interpreted as an integer.
@@ -31608,7 +32664,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															"x-kubernetes-map-type": "atomic"
 														}
 														weight: {
-															description: "Weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100."
+															description: "weight is the weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100."
 															format:      "int32"
 															type:        "integer"
 														}
@@ -31624,14 +32680,17 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											requiredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													If the affinity requirements specified by this field are not met at
+													requiredDuringSchedulingIgnoredDuringExecution specifies that if the affinity requirements specified by this field are not met at
 													scheduling time, the pod will not be scheduled onto the node.
 													If the affinity requirements specified by this field cease to be met
 													at some point during pod execution (e.g. due to an update), the system
 													may or may not try to eventually evict the pod from its node.
 													"""
 												properties: nodeSelectorTerms: {
-													description: "Required. A list of node selector terms. The terms are ORed."
+													description: """
+														nodeSelectorTerms is a list of node selector terms. The terms are ORed.
+														Required. A list of node selector terms. The terms are ORed.
+														"""
 													items: {
 														description: """
 															A null or empty node selector term matches no objects. The requirements of
@@ -31640,7 +32699,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															"""
 														properties: {
 															matchExpressions: {
-																description: "A list of node selector requirements by node's labels."
+																description: "matchExpressions is a list of node selector requirements by node's labels."
 																items: {
 																	description: """
 																		A node selector requirement is a selector that contains values, a key, and an operator
@@ -31648,19 +32707,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																		"""
 																	properties: {
 																		key: {
-																			description: "The label key that the selector applies to."
+																			description: "key is the label key that the selector applies to."
 																			type:        "string"
 																		}
 																		operator: {
 																			description: """
-																				Represents a key's relationship to a set of values.
+																				operator represents a key's relationship to a set of values.
 																				Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																				"""
 																			type: "string"
 																		}
 																		values: {
 																			description: """
-																				An array of string values. If the operator is In or NotIn,
+																				values is an array of string values. If the operator is In or NotIn,
 																				the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																				the values array must be empty. If the operator is Gt or Lt, the values
 																				array must have a single element, which will be interpreted as an integer.
@@ -31681,7 +32740,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																"x-kubernetes-list-type": "atomic"
 															}
 															matchFields: {
-																description: "A list of node selector requirements by node's fields."
+																description: "matchFields is a list of node selector requirements by node's fields."
 																items: {
 																	description: """
 																		A node selector requirement is a selector that contains values, a key, and an operator
@@ -31689,19 +32748,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																		"""
 																	properties: {
 																		key: {
-																			description: "The label key that the selector applies to."
+																			description: "key is the label key that the selector applies to."
 																			type:        "string"
 																		}
 																		operator: {
 																			description: """
-																				Represents a key's relationship to a set of values.
+																				operator represents a key's relationship to a set of values.
 																				Valid operators are In, NotIn, Exists, DoesNotExist. Gt, and Lt.
 																				"""
 																			type: "string"
 																		}
 																		values: {
 																			description: """
-																				An array of string values. If the operator is In or NotIn,
+																				values is an array of string values. If the operator is In or NotIn,
 																				the values array must be non-empty. If the operator is Exists or DoesNotExist,
 																				the values array must be empty. If the operator is Gt or Lt, the values
 																				array must have a single element, which will be interpreted as an integer.
@@ -31736,11 +32795,11 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										type: "object"
 									}
 									podAffinity: {
-										description: "Describes pod affinity scheduling rules (e.g. co-locate this pod in the same node, zone, etc. as some other pod(s))."
+										description: "podAffinity describes pod affinity scheduling rules (e.g. co-locate this pod in the same node, zone, etc. as some other pod(s))."
 										properties: {
 											preferredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													The scheduler will prefer to schedule pods to nodes that satisfy
+													preferredDuringSchedulingIgnoredDuringExecution specifies that the scheduler will prefer to schedule pods to nodes that satisfy
 													the affinity expressions specified by this field, but it may choose
 													a node that violates one or more of the expressions. The node that is
 													most preferred is the one with the greatest sum of weights, i.e.
@@ -31754,11 +32813,11 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													description: "The weights of all of the matched WeightedPodAffinityTerm fields are added per-node to find the most preferred node(s)"
 													properties: {
 														podAffinityTerm: {
-															description: "Required. A pod affinity term, associated with the corresponding weight."
+															description: "podAffinityTerm is a pod affinity term, associated with the corresponding weight. required."
 															properties: {
 																labelSelector: {
 																	description: """
-																		A label query over a set of resources, in this case pods.
+																		labelSelector is a label query over a set of resources, in this case pods.
 																		If it's null, this PodAffinityTerm matches with no Pods.
 																		"""
 																	properties: {
@@ -31817,7 +32876,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																matchLabelKeys: {
 																	description: """
-																		MatchLabelKeys is a set of pod label keys to select which pods will
+																		matchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -31832,7 +32891,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																mismatchLabelKeys: {
 																	description: """
-																		MismatchLabelKeys is a set of pod label keys to select which pods will
+																		mismatchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -31847,7 +32906,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																namespaceSelector: {
 																	description: """
-																		A label query over the set of namespaces that the term applies to.
+																		namespaceSelector is a label query over the set of namespaces that the term applies to.
 																		The term is applied to the union of the namespaces selected by this field
 																		and the ones listed in the namespaces field.
 																		null selector and null or empty namespaces list means "this pod's namespace".
@@ -31920,6 +32979,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																topologyKey: {
 																	description: """
+																		topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																		This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																		the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																		whose value of the label with key topologyKey matches that of any node on which any of the
@@ -31952,7 +33012,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											requiredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													If the affinity requirements specified by this field are not met at
+													requiredDuringSchedulingIgnoredDuringExecution specifies that if the affinity requirements specified by this field are not met at
 													scheduling time, the pod will not be scheduled onto the node.
 													If the affinity requirements specified by this field cease to be met
 													at some point during pod execution (e.g. due to a pod label update), the
@@ -31972,7 +33032,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: {
 														labelSelector: {
 															description: """
-																A label query over a set of resources, in this case pods.
+																labelSelector is a label query over a set of resources, in this case pods.
 																If it's null, this PodAffinityTerm matches with no Pods.
 																"""
 															properties: {
@@ -32031,7 +33091,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														}
 														matchLabelKeys: {
 															description: """
-																MatchLabelKeys is a set of pod label keys to select which pods will
+																matchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -32046,7 +33106,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														}
 														mismatchLabelKeys: {
 															description: """
-																MismatchLabelKeys is a set of pod label keys to select which pods will
+																mismatchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -32061,7 +33121,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														}
 														namespaceSelector: {
 															description: """
-																A label query over the set of namespaces that the term applies to.
+																namespaceSelector is a label query over the set of namespaces that the term applies to.
 																The term is applied to the union of the namespaces selected by this field
 																and the ones listed in the namespaces field.
 																null selector and null or empty namespaces list means "this pod's namespace".
@@ -32134,6 +33194,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														}
 														topologyKey: {
 															description: """
+																topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																whose value of the label with key topologyKey matches that of any node on which any of the
@@ -32153,11 +33214,11 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										type: "object"
 									}
 									podAntiAffinity: {
-										description: "Describes pod anti-affinity scheduling rules (e.g. avoid putting this pod in the same node, zone, etc. as some other pod(s))."
+										description: "podAntiAffinity describes pod anti-affinity scheduling rules (e.g. avoid putting this pod in the same node, zone, etc. as some other pod(s))."
 										properties: {
 											preferredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													The scheduler will prefer to schedule pods to nodes that satisfy
+													preferredDuringSchedulingIgnoredDuringExecution specifies that the scheduler will prefer to schedule pods to nodes that satisfy
 													the anti-affinity expressions specified by this field, but it may choose
 													a node that violates one or more of the expressions. The node that is
 													most preferred is the one with the greatest sum of weights, i.e.
@@ -32171,11 +33232,11 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													description: "The weights of all of the matched WeightedPodAffinityTerm fields are added per-node to find the most preferred node(s)"
 													properties: {
 														podAffinityTerm: {
-															description: "Required. A pod affinity term, associated with the corresponding weight."
+															description: "podAffinityTerm is a pod affinity term, associated with the corresponding weight. required."
 															properties: {
 																labelSelector: {
 																	description: """
-																		A label query over a set of resources, in this case pods.
+																		labelSelector is a label query over a set of resources, in this case pods.
 																		If it's null, this PodAffinityTerm matches with no Pods.
 																		"""
 																	properties: {
@@ -32234,7 +33295,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																matchLabelKeys: {
 																	description: """
-																		MatchLabelKeys is a set of pod label keys to select which pods will
+																		matchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -32249,7 +33310,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																mismatchLabelKeys: {
 																	description: """
-																		MismatchLabelKeys is a set of pod label keys to select which pods will
+																		mismatchLabelKeys is a set of pod label keys to select which pods will
 																		be taken into consideration. The keys are used to lookup values from the
 																		incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																		to select the group of existing pods which pods will be taken into consideration
@@ -32264,7 +33325,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																namespaceSelector: {
 																	description: """
-																		A label query over the set of namespaces that the term applies to.
+																		namespaceSelector is a label query over the set of namespaces that the term applies to.
 																		The term is applied to the union of the namespaces selected by this field
 																		and the ones listed in the namespaces field.
 																		null selector and null or empty namespaces list means "this pod's namespace".
@@ -32337,6 +33398,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																topologyKey: {
 																	description: """
+																		topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																		This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																		the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																		whose value of the label with key topologyKey matches that of any node on which any of the
@@ -32369,7 +33431,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											requiredDuringSchedulingIgnoredDuringExecution: {
 												description: """
-													If the anti-affinity requirements specified by this field are not met at
+													requiredDuringSchedulingIgnoredDuringExecution specifies that if the anti-affinity requirements specified by this field are not met at
 													scheduling time, the pod will not be scheduled onto the node.
 													If the anti-affinity requirements specified by this field cease to be met
 													at some point during pod execution (e.g. due to a pod label update), the
@@ -32389,7 +33451,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: {
 														labelSelector: {
 															description: """
-																A label query over a set of resources, in this case pods.
+																labelSelector is a label query over a set of resources, in this case pods.
 																If it's null, this PodAffinityTerm matches with no Pods.
 																"""
 															properties: {
@@ -32448,7 +33510,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														}
 														matchLabelKeys: {
 															description: """
-																MatchLabelKeys is a set of pod label keys to select which pods will
+																matchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key in (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -32463,7 +33525,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														}
 														mismatchLabelKeys: {
 															description: """
-																MismatchLabelKeys is a set of pod label keys to select which pods will
+																mismatchLabelKeys is a set of pod label keys to select which pods will
 																be taken into consideration. The keys are used to lookup values from the
 																incoming pod labels, those key-value labels are merged with `labelSelector` as `key notin (value)`
 																to select the group of existing pods which pods will be taken into consideration
@@ -32478,7 +33540,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														}
 														namespaceSelector: {
 															description: """
-																A label query over the set of namespaces that the term applies to.
+																namespaceSelector is a label query over the set of namespaces that the term applies to.
 																The term is applied to the union of the namespaces selected by this field
 																and the ones listed in the namespaces field.
 																null selector and null or empty namespaces list means "this pod's namespace".
@@ -32551,6 +33613,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														}
 														topologyKey: {
 															description: """
+																topologyKey is the key of the node label that the system uses to denote such a topology domain.
 																This pod should be co-located (affinity) or not co-located (anti-affinity) with the pods matching
 																the labelSelector in the specified namespaces, where co-located is defined as running on a node
 																whose value of the label with key topologyKey matches that of any node on which any of the
@@ -32685,7 +33748,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											metadata: {
 												description: """
-													Standard object's metadata.
+													metadata is the standard object metadata.
 													More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#metadata
 													"""
 												properties: {
@@ -32735,18 +33798,18 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														properties: {
 															apiGroup: {
 																description: """
-																	APIGroup is the group for the resource being referenced.
+																	apiGroup is the group for the resource being referenced.
 																	If APIGroup is not specified, the specified Kind must be in the core API group.
 																	For any other third-party types, APIGroup is required.
 																	"""
 																type: "string"
 															}
 															kind: {
-																description: "Kind is the type of resource being referenced"
+																description: "kind is the type of resource being referenced"
 																type:        "string"
 															}
 															name: {
-																description: "Name is the name of resource being referenced"
+																description: "name is the name of resource being referenced"
 																type:        "string"
 															}
 														}
@@ -32785,23 +33848,23 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														properties: {
 															apiGroup: {
 																description: """
-																	APIGroup is the group for the resource being referenced.
+																	apiGroup is the group for the resource being referenced.
 																	If APIGroup is not specified, the specified Kind must be in the core API group.
 																	For any other third-party types, APIGroup is required.
 																	"""
 																type: "string"
 															}
 															kind: {
-																description: "Kind is the type of resource being referenced"
+																description: "kind is the type of resource being referenced"
 																type:        "string"
 															}
 															name: {
-																description: "Name is the name of resource being referenced"
+																description: "name is the name of resource being referenced"
 																type:        "string"
 															}
 															namespace: {
 																description: """
-																	Namespace is the namespace of resource being referenced
+																	namespace is the namespace of resource being referenced
 																	Note that when a namespace is specified, a gateway.networking.k8s.io/ReferenceGrant object is required in the referent namespace to allow that namespace's owner to accept the reference. See the ReferenceGrant documentation for details.
 																	(Alpha) This field requires the CrossNamespaceVolumeDataSource feature gate to be enabled.
 																	"""
@@ -32834,7 +33897,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	"x-kubernetes-int-or-string": true
 																}
 																description: """
-																	Limits describes the maximum amount of compute resources allowed.
+																	limits describes the maximum amount of compute resources allowed.
 																	More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 																	"""
 																type: "object"
@@ -32850,7 +33913,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	"x-kubernetes-int-or-string": true
 																}
 																description: """
-																	Requests describes the minimum amount of compute resources required.
+																	requests describes the minimum amount of compute resources required.
 																	If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 																	otherwise to an implementation-defined value. Requests cannot exceed Limits.
 																	More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -33094,7 +34157,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																status: {
 																	description: """
-																		Status is the status of the condition.
+																		status is the status of the condition.
 																		Can be True, False, Unknown.
 																		More info: https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/persistent-volume-claim-v1/#:~:text=state%20of%20pvc-,conditions.status,-(string)%2C%20required
 																		"""
@@ -33102,7 +34165,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																type: {
 																	description: """
-																		Type is the type of the condition.
+																		type is the type of the condition.
 																		More info: https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/persistent-volume-claim-v1/#:~:text=set%20to%20%27ResizeStarted%27.-,PersistentVolumeClaimCondition,-contains%20details%20about
 																		"""
 																	type: "string"
@@ -33129,16 +34192,22 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														description: """
 															healthStatus contains the latest controller-reported health information
 															for the volume bound to this claim.
+															This is an alpha field and requires enabling the CSIVolumeHealth feature gate.
 															"""
 														properties: {
 															healthConditions: {
 																description: """
-																	conditions is the set of adverse conditions reported by
-																	the CSI controller plugin. An empty list means no adverse condition.
-																	At most 16 conditions may be reported.
+																	healthConditions is the set of health conditions reported by
+																	a CSI plugin. At most 16 conditions may be reported.
+																	An empty list means the CSI driver either does not support volume health
+																	or has not reported it yet. If the driver supports volume health and the
+																	volume is healthy, a Healthy condition is reported.
 																	"""
 																items: {
-																	description: "VolumeHealthCondition represents an adverse health condition reported for a volume."
+																	description: """
+																		VolumeHealthCondition represents a health condition reported for a volume.
+																		Both pod and PVC reuse this type to report volume health in their status fields.
+																		"""
 																	properties: {
 																		message: {
 																			description: """
@@ -33158,10 +34227,21 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																		status: {
 																			description: """
 																				status is the machine-parseable health category.
-																				Possible values:
+																				Possible values are:
+																				- "Unknown": the driver reported an unknown health status, or a status Kubernetes does not recognize. The volume must not be considered healthy.
 																				- "Inaccessible": the volume cannot be accessed.
 																				- "DataLoss": data loss has been detected on the volume.
 																				- "Degraded": the volume is functioning with reduced capability.
+																				- "Healthy": the volume is healthy.
+
+																				This field allows additional enum values to be added to VolumeHealthStatusType via CSI spec change.
+																				A future version of a CSI driver may emit health conditions that Kubernetes components are not aware of.
+
+																				A writer which does not know how to handle incoming new VolumeHealthStatusType may classify the status
+																				as unknown.
+
+																				A reader which does not know how to handle new VolumeHealthStatusType MUST only use it for health reporting
+																				purposes.
 																				"""
 																			type: "string"
 																		}
@@ -33180,9 +34260,12 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																"x-kubernetes-list-type": "map"
 															}
 															lastTransitionTime: {
-																description: "lastTransitionTime is when the current set of conditions first appeared."
-																format:      "date-time"
-																type:        "string"
+																description: """
+																	lastTransitionTime is when the current set of (status, reason) pairs first appeared.
+																	lastTransitionTime remains unchanged when only message associated with healthConditions change.
+																	"""
+																format: "date-time"
+																type:   "string"
 															}
 														}
 														type: "object"
@@ -33213,8 +34296,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																type:        "string"
 															}
 														}
-														required: ["status"]
-														type:     "object"
+														type: "object"
 													}
 													phase: {
 														description: "phase represents the current phase of PersistentVolumeClaim."
@@ -33234,7 +34316,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 								properties: {
 									allowPrivilegeEscalation: {
 										description: """
-											AllowPrivilegeEscalation controls whether a process can gain more
+											allowPrivilegeEscalation controls whether a process can gain more
 											privileges than its parent process. This bool directly controls if
 											the no_new_privs flag will be set on the container process.
 											AllowPrivilegeEscalation is true always when the container is:
@@ -33276,13 +34358,13 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									capabilities: {
 										description: """
-											The capabilities to add/drop when running containers.
+											capabilities is the capabilities to add/drop when running containers.
 											Defaults to the default set of capabilities granted by the container runtime.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
 										properties: {
 											add: {
-												description: "Added capabilities"
+												description: "add lists the capabilities to add to the container."
 												items: {
 													description: "Capability represent POSIX capabilities type"
 													type:        "string"
@@ -33291,7 +34373,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												"x-kubernetes-list-type": "atomic"
 											}
 											drop: {
-												description: "Removed capabilities"
+												description: "drop lists the capabilities to remove from the container."
 												items: {
 													description: "Capability represent POSIX capabilities type"
 													type:        "string"
@@ -33302,9 +34384,31 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										type: "object"
 									}
+									cgroupOptions: {
+										description: """
+											cgroupOptions holds the cgroup options for this container.
+											If mountMode is specified, the scheduler only places the pod on a node
+											whose status.declaredFeatures includes CgroupOptions.
+											(Alpha) This field requires the CgroupOptions feature gate to be enabled.
+											This field cannot be set for ephemeral containers or when spec.os.name is windows.
+											"""
+										properties: mountMode: {
+											description: """
+												mountMode controls how the cgroup filesystem is mounted in the container.
+												Valid values are "ReadOnly" and "ReadWrite". If not specified, the
+												container runtime's default mount mode is used.
+												The kubelet refuses to create a container with an unrecognized value.
+												"ReadOnly" cannot be set when the container's privileged field is true.
+												"ReadWrite" cannot be set when spec.hostNetwork is true and
+												spec.hostUsers is false.
+												"""
+											type: "string"
+										}
+										type: "object"
+									}
 									privileged: {
 										description: """
-											Run container in privileged mode.
+											privileged indicates whether to run container in privileged mode.
 											Processes in privileged containers are essentially equivalent to root on the host.
 											Defaults to false.
 											Note that this field cannot be set when spec.os.name is windows.
@@ -33322,7 +34426,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									readOnlyRootFilesystem: {
 										description: """
-											Whether this container has a read-only root filesystem.
+											readOnlyRootFilesystem indicates whether this container has a read-only root filesystem.
 											Default is false.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
@@ -33330,7 +34434,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									runAsGroup: {
 										description: """
-											The GID to run the entrypoint of the container process.
+											runAsGroup is the GID to run the entrypoint of the container process.
 											Uses runtime default if unset.
 											May also be set in PodSecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -33341,7 +34445,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									runAsNonRoot: {
 										description: """
-											Indicates that the container must run as a non-root user.
+											runAsNonRoot indicates that the container must run as a non-root user.
 											If true, the Kubelet will validate the image at runtime to ensure that it
 											does not run as UID 0 (root) and fail to start the container if it does.
 											If unset or false, no such validation will be performed.
@@ -33352,7 +34456,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									runAsUser: {
 										description: """
-											The UID to run the entrypoint of the container process.
+											runAsUser is the UID to run the entrypoint of the container process.
 											Defaults to user specified in image metadata if unspecified.
 											May also be set in PodSecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -33363,7 +34467,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									seLinuxOptions: {
 										description: """
-											The SELinux context to be applied to the container.
+											seLinuxOptions is the SELinux context to be applied to the container.
 											If unspecified, the container runtime will allocate a random SELinux context for each
 											container.  May also be set in PodSecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -33371,19 +34475,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											"""
 										properties: {
 											level: {
-												description: "Level is SELinux level label that applies to the container."
+												description: "level is SELinux level label that applies to the container."
 												type:        "string"
 											}
 											role: {
-												description: "Role is a SELinux role label that applies to the container."
+												description: "role is a SELinux role label that applies to the container."
 												type:        "string"
 											}
 											type: {
-												description: "Type is a SELinux type label that applies to the container."
+												description: "type is a SELinux type label that applies to the container."
 												type:        "string"
 											}
 											user: {
-												description: "User is a SELinux user label that applies to the container."
+												description: "user is a SELinux user label that applies to the container."
 												type:        "string"
 											}
 										}
@@ -33391,7 +34495,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									seccompProfile: {
 										description: """
-											The seccomp options to use by this container. If seccomp options are
+											seccompProfile is the seccomp options to use by this container. If seccomp options are
 											provided at both the pod & container level, the container options
 											override the pod options.
 											Note that this field cannot be set when spec.os.name is windows.
@@ -33406,6 +34510,64 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													"""
 												type: "string"
 											}
+											oci: {
+												description: """
+													oci specifies a seccomp profile stored as an artifact in an OCI registry.
+													The container runtime merges the profile with a base profile, so the
+													effective profile permits an operation only if both permit it.
+													Must be set if type is "OCI". Must NOT be set for any other type.
+													This is an alpha field and requires enabling the SecurityProfileOCI feature gate.
+													"""
+												properties: {
+													baseProfile: {
+														description: """
+															baseProfile optionally specifies the base profile that the container
+															runtime merges with the OCI profile. The effective profile permits an
+															operation only if both permit it. When omitted, the container runtime
+															default profile is the base; a Localhost base profile takes its place.
+															"""
+														properties: {
+															localhostProfile: {
+																description: """
+																	localhostProfile indicates a base profile defined in a file on the node
+																	should be used. The profile must be preconfigured on the node to work.
+																	Must be a non-empty descending path, relative to the kubelet's configured seccomp profile location,
+																	of at most 4096 characters.
+																	Must be set if type is "Localhost". Must NOT be set for any other type.
+																	"""
+																type: "string"
+															}
+															type: {
+																description: """
+																	type indicates which kind of base profile will be applied.
+																	Valid options are:
+
+																	Localhost - a profile defined in a file on the node should be used.
+																	RuntimeDefault - the container runtime default profile should be used.
+																	"""
+																type: "string"
+															}
+														}
+														required: ["type"]
+														type:     "object"
+													}
+													ref: {
+														description: """
+															ref is the OCI reference of the profile.
+															It must be a digest-pinned reference in canonical form,
+															registry/repository@<algorithm>:<digest>, with the registry spelled out
+															(for example docker.io/library/profile, not profile or docker.io/profile).
+															Tags are rejected. The digest algorithm must be sha256, sha384, or sha512.
+															The maximum length is 1024 characters.
+															Pull secrets are assembled in the same way as for the container image by
+															looking up node credentials, service account image pull secrets, and pod spec image pull secrets.
+															"""
+														type: "string"
+													}
+												}
+												required: ["ref"]
+												type:     "object"
+											}
 											type: {
 												description: """
 													type indicates which kind of seccomp profile will be applied.
@@ -33414,6 +34576,10 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													Localhost - a profile defined in a file on the node should be used.
 													RuntimeDefault - the container runtime default profile should be used.
 													Unconfined - no profile should be applied.
+													OCI - a profile pulled from an OCI registry should be used, merged with a
+													base profile (see oci.baseProfile). Privileged containers cannot use it,
+													whether it is set on the container or inherited from the pod. This is an
+													alpha value and requires enabling the SecurityProfileOCI feature gate.
 													"""
 												type: "string"
 											}
@@ -33423,7 +34589,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									windowsOptions: {
 										description: """
-											The Windows specific settings applied to all containers.
+											windowsOptions is the Windows specific settings applied to all containers.
 											If unspecified, the options from the PodSecurityContext will be used.
 											If set in both SecurityContext and PodSecurityContext, the value specified in SecurityContext takes precedence.
 											Note that this field cannot be set when spec.os.name is linux.
@@ -33431,19 +34597,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										properties: {
 											gmsaCredentialSpec: {
 												description: """
-													GMSACredentialSpec is where the GMSA admission webhook
+													gmsaCredentialSpec is where the GMSA admission webhook
 													(https://github.com/kubernetes-sigs/windows-gmsa) inlines the contents of the
 													GMSA credential spec named by the GMSACredentialSpecName field.
 													"""
 												type: "string"
 											}
 											gmsaCredentialSpecName: {
-												description: "GMSACredentialSpecName is the name of the GMSA credential spec to use."
+												description: "gmsaCredentialSpecName is the name of the GMSA credential spec to use."
 												type:        "string"
 											}
 											hostProcess: {
 												description: """
-													HostProcess determines if a container should be run as a 'Host Process' container.
+													hostProcess determines if a container should be run as a 'Host Process' container.
 													All of a Pod's containers must have the same effective HostProcess value
 													(it is not allowed to have a mix of HostProcess containers and non-HostProcess containers).
 													In addition, if HostProcess is true then HostNetwork must also be set to true.
@@ -33452,7 +34618,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											runAsUserName: {
 												description: """
-													The UserName in Windows to run the entrypoint of the container process.
+													runAsUserName is the UserName in Windows to run the entrypoint of the container process.
 													Defaults to the user specified in image metadata if unspecified.
 													May also be set in PodSecurityContext. If set in both SecurityContext and
 													PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -33643,12 +34809,12 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									description: "EnvFromSource represents the source of a set of ConfigMaps or Secrets"
 									properties: {
 										configMapRef: {
-											description: "The ConfigMap to select from"
+											description: "configMapRef is the ConfigMap to select from"
 											properties: {
 												name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -33657,7 +34823,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													type: "string"
 												}
 												optional: {
-													description: "Specify whether the ConfigMap must be defined"
+													description: "optional specifies whether the ConfigMap must be defined"
 													type:        "boolean"
 												}
 											}
@@ -33666,18 +34832,18 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										prefix: {
 											description: """
-												Optional text to prepend to the name of each environment variable.
+												prefix is the text to prepend to the name of each environment variable.
 												May consist of any printable ASCII characters except '='.
 												"""
 											type: "string"
 										}
 										secretRef: {
-											description: "The Secret to select from"
+											description: "secretRef is the Secret to select from"
 											properties: {
 												name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -33686,7 +34852,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													type: "string"
 												}
 												optional: {
-													description: "Specify whether the Secret must be defined"
+													description: "optional specifies whether the Secret must be defined"
 													type:        "boolean"
 												}
 											}
@@ -33705,14 +34871,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									properties: {
 										name: {
 											description: """
-												Name of the environment variable.
+												name is the name of the environment variable.
 												May consist of any printable ASCII characters except '='.
 												"""
 											type: "string"
 										}
 										value: {
 											description: """
-												Variable references $(VAR_NAME) are expanded
+												value is the value of the environment variable. Variable references $(VAR_NAME) are expanded
 												using the previously defined environment variables in the container and
 												any service environment variables. If a variable cannot be resolved,
 												the reference in the input string will be unchanged. Double $$ are reduced
@@ -33725,14 +34891,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											type: "string"
 										}
 										valueFrom: {
-											description: "Source for the environment variable's value. Cannot be used if value is not empty."
+											description: "valueFrom is the source for the environment variable's value. Cannot be used if value is not empty."
 											properties: {
 												configMapKeyRef: {
-													description: "Selects a key of a ConfigMap."
+													description: "configMapKeyRef selects a key of a ConfigMap."
 													properties: {
 														key: {
 															description: """
-																The key to select from the ConfigMap's Data field.
+																key is the key to select from the ConfigMap's Data field.
 																Keys in the BinaryData field are not currently propagated to container env vars.
 																"""
 															type: "string"
@@ -33740,7 +34906,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														name: {
 															default: ""
 															description: """
-																Name of the referent.
+																name of the referent.
 																This field is effectively required, but due to backwards compatibility is
 																allowed to be empty. Instances of this type with an empty value here are
 																almost certainly wrong.
@@ -33749,7 +34915,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															type: "string"
 														}
 														optional: {
-															description: "Specify whether the ConfigMap or its key must be defined"
+															description: "optional specifies whether the ConfigMap or its key must be defined"
 															type:        "boolean"
 														}
 													}
@@ -33759,16 +34925,16 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												}
 												fieldRef: {
 													description: """
-														Selects a field of the pod: supports metadata.name, metadata.namespace, `metadata.labels['<KEY>']`, `metadata.annotations['<KEY>']`,
+														fieldRef selects a field of the pod: supports metadata.name, metadata.namespace, `metadata.labels['<KEY>']`, `metadata.annotations['<KEY>']`,
 														spec.nodeName, spec.serviceAccountName, status.hostIP, status.podIP, status.podIPs.
 														"""
 													properties: {
 														apiVersion: {
-															description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+															description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 															type:        "string"
 														}
 														fieldPath: {
-															description: "Path of the field to select in the specified API version."
+															description: "fieldPath is the path of the field to select in the specified API version."
 															type:        "string"
 														}
 													}
@@ -33778,13 +34944,13 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												}
 												fileKeyRef: {
 													description: """
-														FileKeyRef selects a key of the env file.
+														fileKeyRef selects a key of the env file.
 														Requires the EnvFiles feature gate to be enabled.
 														"""
 													properties: {
 														key: {
 															description: """
-																The key within the env file. An invalid key will prevent the pod from starting.
+																key is the key within the env file. An invalid key will prevent the pod from starting.
 																The keys defined within a source may consist of any printable ASCII characters except '='.
 																During Alpha stage of the EnvFiles feature gate, the key size is limited to 128 characters.
 																"""
@@ -33793,7 +34959,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														optional: {
 															default: false
 															description: """
-																Specify whether the file or its key must be defined. If the file or key
+																optional specifies whether the file or its key must be defined. If the file or key
 																does not exist, then the env var is not published.
 																If optional is set to true and the specified key does not exist,
 																the environment variable will not be set in the Pod's containers.
@@ -33805,13 +34971,13 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														}
 														path: {
 															description: """
-																The path within the volume from which to select the file.
+																path is the path within the volume from which to select the file.
 																Must be relative and may not contain the '..' path or start with '..'.
 																"""
 															type: "string"
 														}
 														volumeName: {
-															description: "The name of the volume mount containing the env file."
+															description: "volumeName is the name of the volume mount containing the env file."
 															type:        "string"
 														}
 													}
@@ -33825,12 +34991,12 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												}
 												resourceFieldRef: {
 													description: """
-														Selects a resource of the container: only resources limits and requests
+														resourceFieldRef selects a resource of the container: only resources limits and requests
 														(limits.cpu, limits.memory, limits.ephemeral-storage, requests.cpu, requests.memory and requests.ephemeral-storage) are currently supported.
 														"""
 													properties: {
 														containerName: {
-															description: "Container name: required for volumes, optional for env vars"
+															description: "containerName is the name of the container: required for volumes, optional for env vars"
 															type:        "string"
 														}
 														divisor: {
@@ -33839,12 +35005,15 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															}, {
 																type: "string"
 															}]
-															description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+															description: """
+																divisor optionally indicates how the resource from the container should be scaled.
+																If unset or 0, the resource is not scaled (divisor is treated as 1).
+																"""
 															pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 															"x-kubernetes-int-or-string": true
 														}
 														resource: {
-															description: "Required: resource to select"
+															description: "resource is the resource to select"
 															type:        "string"
 														}
 													}
@@ -33853,16 +35022,16 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													"x-kubernetes-map-type": "atomic"
 												}
 												secretKeyRef: {
-													description: "Selects a key of a secret in the pod's namespace"
+													description: "secretKeyRef selects a key of a secret in the pod's namespace"
 													properties: {
 														key: {
-															description: "The key of the secret to select from.  Must be a valid secret key."
+															description: "key is the key of the secret to select from.  Must be a valid secret key."
 															type:        "string"
 														}
 														name: {
 															default: ""
 															description: """
-																Name of the referent.
+																name of the referent.
 																This field is effectively required, but due to backwards compatibility is
 																allowed to be empty. Instances of this type with an empty value here are
 																almost certainly wrong.
@@ -33871,7 +35040,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															type: "string"
 														}
 														optional: {
-															description: "Specify whether the Secret or its key must be defined"
+															description: "optional specifies whether the Secret or its key must be defined"
 															type:        "boolean"
 														}
 													}
@@ -34043,13 +35212,13 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																			description: "Selects a key of a secret in the pod's namespace"
 																			properties: {
 																				key: {
-																					description: "The key of the secret to select from.  Must be a valid secret key."
+																					description: "key is the key of the secret to select from.  Must be a valid secret key."
 																					type:        "string"
 																				}
 																				name: {
 																					default: ""
 																					description: """
-																						Name of the referent.
+																						name of the referent.
 																						This field is effectively required, but due to backwards compatibility is
 																						allowed to be empty. Instances of this type with an empty value here are
 																						almost certainly wrong.
@@ -34058,7 +35227,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																					type: "string"
 																				}
 																				optional: {
-																					description: "Specify whether the Secret or its key must be defined"
+																					description: "optional specifies whether the Secret or its key must be defined"
 																					type:        "boolean"
 																				}
 																			}
@@ -34078,13 +35247,13 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																			description: "Selects a key of a secret in the pod's namespace"
 																			properties: {
 																				key: {
-																					description: "The key of the secret to select from.  Must be a valid secret key."
+																					description: "key is the key of the secret to select from.  Must be a valid secret key."
 																					type:        "string"
 																				}
 																				name: {
 																					default: ""
 																					description: """
-																						Name of the referent.
+																						name of the referent.
 																						This field is effectively required, but due to backwards compatibility is
 																						allowed to be empty. Instances of this type with an empty value here are
 																						almost certainly wrong.
@@ -34093,7 +35262,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																					type: "string"
 																				}
 																				optional: {
-																					description: "Specify whether the Secret or its key must be defined"
+																					description: "optional specifies whether the Secret or its key must be defined"
 																					type:        "boolean"
 																				}
 																			}
@@ -34180,13 +35349,13 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	description: "Selects a key of a secret in the pod's namespace"
 																	properties: {
 																		key: {
-																			description: "The key of the secret to select from.  Must be a valid secret key."
+																			description: "key is the key of the secret to select from.  Must be a valid secret key."
 																			type:        "string"
 																		}
 																		name: {
 																			default: ""
 																			description: """
-																				Name of the referent.
+																				name of the referent.
 																				This field is effectively required, but due to backwards compatibility is
 																				allowed to be empty. Instances of this type with an empty value here are
 																				almost certainly wrong.
@@ -34195,7 +35364,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																			type: "string"
 																		}
 																		optional: {
-																			description: "Specify whether the Secret or its key must be defined"
+																			description: "optional specifies whether the Secret or its key must be defined"
 																			type:        "boolean"
 																		}
 																	}
@@ -34215,13 +35384,13 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	description: "Selects a key of a secret in the pod's namespace"
 																	properties: {
 																		key: {
-																			description: "The key of the secret to select from.  Must be a valid secret key."
+																			description: "key is the key of the secret to select from.  Must be a valid secret key."
 																			type:        "string"
 																		}
 																		name: {
 																			default: ""
 																			description: """
-																				Name of the referent.
+																				name of the referent.
 																				This field is effectively required, but due to backwards compatibility is
 																				allowed to be empty. Instances of this type with an empty value here are
 																				almost certainly wrong.
@@ -34230,7 +35399,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																			type: "string"
 																		}
 																		optional: {
-																			description: "Specify whether the Secret or its key must be defined"
+																			description: "optional specifies whether the Secret or its key must be defined"
 																			type:        "boolean"
 																		}
 																	}
@@ -34946,13 +36115,13 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										"""
 									properties: {
 										hostnames: {
-											description: "Hostnames for the above IP address."
+											description: "hostnames for the above IP address."
 											items: type: "string"
 											type:                     "array"
 											"x-kubernetes-list-type": "atomic"
 										}
 										ip: {
-											description: "IP address of the host file entry."
+											description: "ip address of the host file entry."
 											type:        "string"
 										}
 									}
@@ -34979,7 +36148,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									properties: name: {
 										default: ""
 										description: """
-											Name of the referent.
+											name of the referent.
 											This field is effectively required, but due to backwards compatibility is
 											allowed to be empty. Instances of this type with an empty value here are
 											almost certainly wrong.
@@ -34996,10 +36165,10 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 								description: "LivenessProbe represents the liveness probe for the fluentd container."
 								properties: {
 									exec: {
-										description: "Exec specifies a command to execute in the container."
+										description: "exec specifies a command to execute in the container."
 										properties: command: {
 											description: """
-												Command is the command line to execute inside the container, the working directory for the
+												command is the command line to execute inside the container, the working directory for the
 												command  is root ('/') in the container's filesystem. The command is simply exec'd, it is
 												not run inside a shell, so traditional shell instructions ('|', etc) won't work. To use
 												a shell, you need to explicitly call out to that shell.
@@ -35013,14 +36182,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									failureThreshold: {
 										description: """
-											Minimum consecutive failures for the probe to be considered failed after having succeeded.
+											failureThreshold is the minimum consecutive failures for the probe to be considered failed after having succeeded.
 											Defaults to 3. Minimum value is 1.
 											"""
 										format: "int32"
 										type:   "integer"
 									}
 									grpc: {
-										description: "GRPC specifies a GRPC HealthCheckRequest."
+										description: "grpc specifies a GRPC HealthCheckRequest."
 										properties: {
 											mode: {
 												description: """
@@ -35032,14 +36201,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												type: "string"
 											}
 											port: {
-												description: "Port number of the gRPC service. Number must be in the range 1 to 65535."
+												description: "port is the number of the gRPC service. Number must be in the range 1 to 65535."
 												format:      "int32"
 												type:        "integer"
 											}
 											service: {
 												default: ""
 												description: """
-													Service is the name of the service to place in the gRPC HealthCheckRequest
+													service is the name of the service to place in the gRPC HealthCheckRequest
 													(see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
 
 													If this is not specified, the default behavior is defined by gRPC.
@@ -35051,29 +36220,29 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										type:     "object"
 									}
 									httpGet: {
-										description: "HTTPGet specifies an HTTP GET request to perform."
+										description: "httpGet specifies an HTTP GET request to perform."
 										properties: {
 											host: {
 												description: """
-													Host name to connect to, defaults to the pod IP. You probably want to set
+													host is the host name to connect to, defaults to the pod IP. You probably want to set
 													"Host" in httpHeaders instead.
 													"""
 												type: "string"
 											}
 											httpHeaders: {
-												description: "Custom headers to set in the request. HTTP allows repeated headers."
+												description: "httpHeaders are the custom headers to set in the request. HTTP allows repeated headers."
 												items: {
 													description: "HTTPHeader describes a custom header to be used in HTTP probes"
 													properties: {
 														name: {
 															description: """
-																The header field name.
+																name is the header field name.
 																This will be canonicalized upon output, so case-variant names will be understood as the same header.
 																"""
 															type: "string"
 														}
 														value: {
-															description: "The header field value"
+															description: "value is the header field value"
 															type:        "string"
 														}
 													}
@@ -35087,7 +36256,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												"x-kubernetes-list-type": "atomic"
 											}
 											path: {
-												description: "Path to access on the HTTP server."
+												description: "path is the path to access on the HTTP server."
 												type:        "string"
 											}
 											port: {
@@ -35097,7 +36266,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													type: "string"
 												}]
 												description: """
-													Name or number of the port to access on the container.
+													port is the name or number of the port to access on the container.
 													Number must be in the range 1 to 65535.
 													Name must be an IANA_SVC_NAME.
 													"""
@@ -35105,14 +36274,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											protocol: {
 												description: """
-													Protocol selects the wire protocol for the probe connection.
+													protocol selects the wire protocol for the probe connection.
 													Nil defaults to HTTP/1.1.
 													"""
 												type: "string"
 											}
 											scheme: {
 												description: """
-													Scheme to use for connecting to the host.
+													scheme is the scheme to use for connecting to the host.
 													Defaults to HTTP.
 													"""
 												type: "string"
@@ -35123,7 +36292,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									initialDelaySeconds: {
 										description: """
-											Number of seconds after the container has started before liveness probes are initiated.
+											initialDelaySeconds is the number of seconds after the container has started before liveness probes are initiated.
 											More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 											"""
 										format: "int32"
@@ -35131,7 +36300,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									periodSeconds: {
 										description: """
-											How often (in seconds) to perform the probe.
+											periodSeconds is how often (in seconds) to perform the probe.
 											Default to 10 seconds. Minimum value is 1.
 											"""
 										format: "int32"
@@ -35139,17 +36308,17 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									successThreshold: {
 										description: """
-											Minimum consecutive successes for the probe to be considered successful after having failed.
+											successThreshold is the minimum consecutive successes for the probe to be considered successful after having failed.
 											Defaults to 1. Must be 1 for liveness and startup. Minimum value is 1.
 											"""
 										format: "int32"
 										type:   "integer"
 									}
 									tcpSocket: {
-										description: "TCPSocket specifies a connection to a TCP port."
+										description: "tcpSocket specifies a connection to a TCP port."
 										properties: {
 											host: {
-												description: "Optional: Host name to connect to, defaults to the pod IP."
+												description: "host is the optional host name to connect to, defaults to the pod IP."
 												type:        "string"
 											}
 											port: {
@@ -35159,7 +36328,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													type: "string"
 												}]
 												description: """
-													Number or name of the port to access on the container.
+													port is the number or name of the port to access on the container.
 													Number must be in the range 1 to 65535.
 													Name must be an IANA_SVC_NAME.
 													"""
@@ -35171,7 +36340,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									terminationGracePeriodSeconds: {
 										description: """
-											Optional duration in seconds the pod needs to terminate gracefully upon probe failure.
+											terminationGracePeriodSeconds is the optional duration in seconds the pod needs to terminate gracefully upon probe failure.
 											The grace period is the duration in seconds after the processes running in the pod are sent
 											a termination signal and the time when the processes are forcibly halted with a kill signal.
 											Set this value longer than the expected cleanup time for your process.
@@ -35187,7 +36356,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									timeoutSeconds: {
 										description: """
-											Number of seconds after which the probe times out.
+											timeoutSeconds is the number of seconds after which the probe times out.
 											Defaults to 1 second. Minimum value is 1.
 											More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 											"""
@@ -35267,19 +36436,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									properties: {
 										containerPort: {
 											description: """
-												Number of port to expose on the pod's IP address.
+												containerPort is the number of port to expose on the pod's IP address.
 												This must be a valid port number, 0 < x < 65536.
 												"""
 											format: "int32"
 											type:   "integer"
 										}
 										hostIP: {
-											description: "What host IP to bind the external port to."
+											description: "hostIP is the host IP to bind the external port to."
 											type:        "string"
 										}
 										hostPort: {
 											description: """
-												Number of port to expose on the host.
+												hostPort is the number of port to expose on the host.
 												If specified, this must be a valid port number, 0 < x < 65536.
 												If HostNetwork is specified, this must match ContainerPort.
 												Most containers do not need this.
@@ -35289,7 +36458,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										name: {
 											description: """
-												If specified, this must be an IANA_SVC_NAME and unique within the pod. Each
+												name is the name of the port. If specified, this must be an IANA_SVC_NAME and unique within the pod. Each
 												named port in a pod must have a unique name. Name for the port that can be
 												referred to by services.
 												"""
@@ -35298,7 +36467,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										protocol: {
 											default: "TCP"
 											description: """
-												Protocol for port. Must be UDP, TCP, or SCTP.
+												protocol is the protocol for port. Must be UDP, TCP, or SCTP.
 												Defaults to "TCP".
 												"""
 											type: "string"
@@ -35323,6 +36492,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										description: """
 											awsElasticBlockStore represents an AWS Disk resource that is attached to a
 											kubelet's host machine and then exposed to the pod.
+
 											Deprecated: AWSElasticBlockStore is deprecated. All operations for the in-tree
 											awsElasticBlockStore type are redirected to the ebs.csi.aws.com CSI driver.
 											More info: https://kubernetes.io/docs/concepts/storage/volumes#awselasticblockstore
@@ -35368,6 +36538,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									azureDisk: {
 										description: """
 											azureDisk represents an Azure Data Disk mount on the host and bind mount to the pod.
+
 											Deprecated: AzureDisk is deprecated. All operations for the in-tree azureDisk type
 											are redirected to the disk.csi.azure.com CSI driver.
 											"""
@@ -35415,6 +36586,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									azureFile: {
 										description: """
 											azureFile represents an Azure File Service mount on the host and bind mount to the pod.
+
 											Deprecated: AzureFile is deprecated. All operations for the in-tree azureFile type
 											are redirected to the file.csi.azure.com CSI driver.
 											"""
@@ -35443,7 +36615,8 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									cephfs: {
 										description: """
-											cephFS represents a Ceph FS mount on the host that shares a pod's lifetime.
+											cephfs represents a Ceph FS mount on the host that shares a pod's lifetime.
+
 											Deprecated: CephFS is deprecated and the in-tree cephfs type is no longer supported.
 											"""
 										properties: {
@@ -35483,7 +36656,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -35508,6 +36681,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									cinder: {
 										description: """
 											cinder represents a cinder volume attached and mounted on kubelets host machine.
+
 											Deprecated: Cinder is deprecated. All operations for the in-tree cinder type
 											are redirected to the cinder.csi.openstack.org CSI driver.
 											More info: https://examples.k8s.io/mysql-cinder-pd/README.md
@@ -35538,7 +36712,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -35580,7 +36754,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												description: """
 													defaultUser is Optional: The owner UID of the created files by default.
 													The defaultUser field is only used as a fallback when the item-level user field is unset.
-													(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+													(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 													"""
 												format: "int64"
 												type:   "integer"
@@ -35627,7 +36801,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															description: """
 																user is Optional: The owner UID of the created file.
 																If specified, the item-level user field takes precedence over defaultUser.
-																(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																"""
 															format: "int64"
 															type:   "integer"
@@ -35645,7 +36819,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											name: {
 												default: ""
 												description: """
-													Name of the referent.
+													name of the referent.
 													This field is effectively required, but due to backwards compatibility is
 													allowed to be empty. Instances of this type with an empty value here are
 													almost certainly wrong.
@@ -35690,7 +36864,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -35725,7 +36899,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										properties: {
 											defaultMode: {
 												description: """
-													Optional: mode bits to use on created files by default. Must be a
+													defaultMode is mode bits to use on created files by default. Must be a
 													Optional: mode bits used to set permissions on created files by default.
 													Must be an octal value between 0000 and 0777 or a decimal value between 0 and 511.
 													YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
@@ -35741,25 +36915,25 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												description: """
 													defaultUser is Optional: The owner UID of the created files by default.
 													The defaultUser field is only used as a fallback when the item-level user field is unset.
-													(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+													(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 													"""
 												format: "int64"
 												type:   "integer"
 											}
 											items: {
-												description: "Items is a list of downward API volume file"
+												description: "items is a list of downward API volume file"
 												items: {
 													description: "DownwardAPIVolumeFile represents information to create the file containing the pod field"
 													properties: {
 														fieldRef: {
-															description: "Required: Selects a field of the pod: only annotations, labels, name, namespace and uid are supported."
+															description: "fieldRef selects a field of the pod: only annotations, labels, name, namespace and uid are supported. Required."
 															properties: {
 																apiVersion: {
-																	description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+																	description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 																	type:        "string"
 																}
 																fieldPath: {
-																	description: "Path of the field to select in the specified API version."
+																	description: "fieldPath is the path of the field to select in the specified API version."
 																	type:        "string"
 																}
 															}
@@ -35769,7 +36943,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														}
 														mode: {
 															description: """
-																Optional: mode bits used to set permissions on this file, must be an octal value
+																mode is optional: mode bits used to set permissions on this file, must be an octal value
 																between 0000 and 0777 or a decimal value between 0 and 511.
 																YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
 																If not specified, the volume defaultMode will be used.
@@ -35780,17 +36954,17 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															type:   "integer"
 														}
 														path: {
-															description: "Required: Path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
+															description: "path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
 															type:        "string"
 														}
 														resourceFieldRef: {
 															description: """
-																Selects a resource of the container: only resources limits and requests
+																resourceFieldRef selects a resource of the container: only resources limits and requests
 																(limits.cpu, limits.memory, requests.cpu and requests.memory) are currently supported.
 																"""
 															properties: {
 																containerName: {
-																	description: "Container name: required for volumes, optional for env vars"
+																	description: "containerName is the name of the container: required for volumes, optional for env vars"
 																	type:        "string"
 																}
 																divisor: {
@@ -35799,12 +36973,15 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	}, {
 																		type: "string"
 																	}]
-																	description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+																	description: """
+																		divisor optionally indicates how the resource from the container should be scaled.
+																		If unset or 0, the resource is not scaled (divisor is treated as 1).
+																		"""
 																	pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 																	"x-kubernetes-int-or-string": true
 																}
 																resource: {
-																	description: "Required: resource to select"
+																	description: "resource is the resource to select"
 																	type:        "string"
 																}
 															}
@@ -35816,7 +36993,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															description: """
 																user is Optional: The owner UID of the created file.
 																If specified, the item-level user field takes precedence over defaultUser.
-																(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																"""
 															format: "int64"
 															type:   "integer"
@@ -35909,7 +37086,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											"""
 										properties: volumeClaimTemplate: {
 											description: """
-												Will be used to create a stand-alone PVC to provision the volume.
+												volumeClaimTemplate will be used to create a stand-alone PVC to provision the volume.
 												The pod in which this EphemeralVolumeSource is embedded will be the
 												owner of the PVC, i.e. the PVC will be deleted together with the
 												pod.  The name of the PVC will be `<pod name>-<volume name>` where
@@ -35934,7 +37111,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											properties: {
 												metadata: {
 													description: """
-														May contain labels and annotations that will be copied into the PVC
+														metadata may contain labels and annotations that will be copied into the PVC
 														when creating it. No other fields are allowed and will be rejected during
 														validation.
 														"""
@@ -35958,7 +37135,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												}
 												spec: {
 													description: """
-														The specification for the PersistentVolumeClaim. The entire content is
+														spec is the specification for the PersistentVolumeClaim. The entire content is
 														copied unchanged into the PVC that gets created from this
 														template. The same fields as in a PersistentVolumeClaim
 														are also valid here.
@@ -35987,18 +37164,18 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															properties: {
 																apiGroup: {
 																	description: """
-																		APIGroup is the group for the resource being referenced.
+																		apiGroup is the group for the resource being referenced.
 																		If APIGroup is not specified, the specified Kind must be in the core API group.
 																		For any other third-party types, APIGroup is required.
 																		"""
 																	type: "string"
 																}
 																kind: {
-																	description: "Kind is the type of resource being referenced"
+																	description: "kind is the type of resource being referenced"
 																	type:        "string"
 																}
 																name: {
-																	description: "Name is the name of resource being referenced"
+																	description: "name is the name of resource being referenced"
 																	type:        "string"
 																}
 															}
@@ -36037,23 +37214,23 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															properties: {
 																apiGroup: {
 																	description: """
-																		APIGroup is the group for the resource being referenced.
+																		apiGroup is the group for the resource being referenced.
 																		If APIGroup is not specified, the specified Kind must be in the core API group.
 																		For any other third-party types, APIGroup is required.
 																		"""
 																	type: "string"
 																}
 																kind: {
-																	description: "Kind is the type of resource being referenced"
+																	description: "kind is the type of resource being referenced"
 																	type:        "string"
 																}
 																name: {
-																	description: "Name is the name of resource being referenced"
+																	description: "name is the name of resource being referenced"
 																	type:        "string"
 																}
 																namespace: {
 																	description: """
-																		Namespace is the namespace of resource being referenced
+																		namespace is the namespace of resource being referenced
 																		Note that when a namespace is specified, a gateway.networking.k8s.io/ReferenceGrant object is required in the referent namespace to allow that namespace's owner to accept the reference. See the ReferenceGrant documentation for details.
 																		(Alpha) This field requires the CrossNamespaceVolumeDataSource feature gate to be enabled.
 																		"""
@@ -36086,7 +37263,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																		"x-kubernetes-int-or-string": true
 																	}
 																	description: """
-																		Limits describes the maximum amount of compute resources allowed.
+																		limits describes the maximum amount of compute resources allowed.
 																		More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 																		"""
 																	type: "object"
@@ -36102,7 +37279,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																		"x-kubernetes-int-or-string": true
 																	}
 																	description: """
-																		Requests describes the minimum amount of compute resources required.
+																		requests describes the minimum amount of compute resources required.
 																		If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 																		otherwise to an implementation-defined value. Requests cannot exceed Limits.
 																		More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -36208,7 +37385,8 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											required: ["spec"]
 											type:     "object"
 										}
-										type: "object"
+										required: ["volumeClaimTemplate"]
+										type:     "object"
 									}
 									fc: {
 										description: "fc represents a Fibre Channel resource that is attached to a kubelet's host machine and then exposed to the pod."
@@ -36255,6 +37433,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										description: """
 											flexVolume represents a generic volume resource that is
 											provisioned/attached using an exec based plugin.
+
 											Deprecated: FlexVolume is deprecated. Consider using a CSIDriver instead.
 											"""
 										properties: {
@@ -36293,7 +37472,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -36311,6 +37490,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									flocker: {
 										description: """
 											flocker represents a Flocker volume attached to a kubelet's host machine. This depends on the Flocker control service being running.
+
 											Deprecated: Flocker is deprecated and the in-tree flocker type is no longer supported.
 											"""
 										properties: {
@@ -36332,6 +37512,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										description: """
 											gcePersistentDisk represents a GCE Disk resource that is attached to a
 											kubelet's host machine and then exposed to the pod.
+
 											Deprecated: GCEPersistentDisk is deprecated. All operations for the in-tree
 											gcePersistentDisk type are redirected to the pd.csi.storage.gke.io CSI driver.
 											More info: https://kubernetes.io/docs/concepts/storage/volumes#gcepersistentdisk
@@ -36379,6 +37560,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									gitRepo: {
 										description: """
 											gitRepo represents a git repository at a particular revision.
+
 											Deprecated: GitRepo is deprecated. To provision a container with a git repo, mount an
 											EmptyDir into an InitContainer that clones the repo using git, then mount the EmptyDir
 											into the Pod's container.
@@ -36408,6 +37590,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									glusterfs: {
 										description: """
 											glusterfs represents a Glusterfs mount on the host that shares a pod's lifetime.
+
 											Deprecated: Glusterfs is deprecated and the in-tree glusterfs type is no longer supported.
 											"""
 										properties: {
@@ -36486,7 +37669,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										properties: {
 											pullPolicy: {
 												description: """
-													Policy for pulling OCI objects. Possible values are:
+													pullPolicy is the policy for pulling OCI objects. Possible values are:
 													Always: the kubelet always attempts to pull the reference. Container creation will fail If the pull fails.
 													Never: the kubelet never pulls the reference and only uses a local image or artifact. Container creation will fail if the reference isn't present.
 													IfNotPresent: the kubelet pulls if the reference isn't already present on disk. Container creation will fail if the reference isn't present and the pull fails.
@@ -36496,7 +37679,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											reference: {
 												description: """
-													Required: Image or artifact reference to be used.
+													reference is required: Image or artifact reference to be used.
 													Behaves in the same way as pod.spec.containers[*].image.
 													Pull secrets will be assembled in the same way as for the container image by looking up node credentials, SA image pull secrets, and pod spec image pull secrets.
 													More info: https://kubernetes.io/docs/concepts/containers/images
@@ -36578,7 +37761,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -36599,7 +37782,6 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										required: [
 											"iqn",
-											"lun",
 											"targetPortal",
 										]
 										type: "object"
@@ -36641,7 +37823,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									persistentVolumeClaim: {
 										description: """
-											persistentVolumeClaimVolumeSource represents a reference to a
+											persistentVolumeClaim represents a reference to a
 											PersistentVolumeClaim in the same namespace.
 											More info: https://kubernetes.io/docs/concepts/storage/persistent-volumes#persistentvolumeclaims
 											"""
@@ -36667,6 +37849,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									photonPersistentDisk: {
 										description: """
 											photonPersistentDisk represents a PhotonController persistent disk attached and mounted on kubelets host machine.
+
 											Deprecated: PhotonPersistentDisk is deprecated and the in-tree photonPersistentDisk type is no longer supported.
 											"""
 										properties: {
@@ -36689,13 +37872,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									portworxVolume: {
 										description: """
 											portworxVolume represents a portworx volume attached and mounted on kubelets host machine.
+
 											Deprecated: PortworxVolume is deprecated. All operations for the in-tree portworxVolume type
 											are redirected to the pxd.portworx.com CSI driver.
 											"""
 										properties: {
 											fsType: {
 												description: """
-													fSType represents the filesystem type to mount
+													fsType represents the filesystem type to mount
 													Must be a filesystem type supported by the host operating system.
 													Ex. "ext4", "xfs". Implicitly inferred to be "ext4" if unspecified.
 													"""
@@ -36735,7 +37919,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												description: """
 													defaultUser is Optional: The owner UID of the created files by default.
 													The defaultUser field is only used as a fallback when the item-level user field is unset.
-													(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+													(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 													"""
 												format: "int64"
 												type:   "integer"
@@ -36753,7 +37937,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: {
 														clusterTrustBundle: {
 															description: """
-																ClusterTrustBundle allows a pod to access the `.spec.trustBundle` field
+																clusterTrustBundle allows a pod to access the `.spec.trustBundle` field
 																of ClusterTrustBundle objects in an auto-updating file.
 
 																Alpha, gated by the ClusterTrustBundleProjection feature gate.
@@ -36770,7 +37954,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															properties: {
 																labelSelector: {
 																	description: """
-																		Select all ClusterTrustBundles that match this label selector.  Only has
+																		labelSelector selects all ClusterTrustBundles that match this label selector.  Only has
 																		effect if signerName is set.  Mutually-exclusive with name.  If unset,
 																		interpreted as "match nothing".  If set but empty, interpreted as "match
 																		everything".
@@ -36831,14 +38015,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																name: {
 																	description: """
-																		Select a single ClusterTrustBundle by object name.  Mutually-exclusive
+																		name selects a single ClusterTrustBundle by object name.  Mutually-exclusive
 																		with signerName and labelSelector.
 																		"""
 																	type: "string"
 																}
 																optional: {
 																	description: """
-																		If true, don't block pod startup if the referenced ClusterTrustBundle(s)
+																		optional indicates that if true, don't block pod startup if the referenced ClusterTrustBundle(s)
 																		aren't available.  If using name, then the named ClusterTrustBundle is
 																		allowed not to exist.  If using signerName, then the combination of
 																		signerName and labelSelector is allowed to match zero
@@ -36847,12 +38031,12 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	type: "boolean"
 																}
 																path: {
-																	description: "Relative path from the volume root to write the bundle."
+																	description: "path is the relative path from the volume root to write the bundle."
 																	type:        "string"
 																}
 																signerName: {
 																	description: """
-																		Select all ClusterTrustBundles that match this signer name.
+																		signerName selects all ClusterTrustBundles that match this signer name.
 																		Mutually-exclusive with name.  The contents of all selected
 																		ClusterTrustBundles will be unified and deduplicated.
 																		"""
@@ -36862,7 +38046,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	description: """
 																		user is Optional: The owner UID of the created file.
 																		If specified, the item-level user field takes precedence over defaultUser.
-																		(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																		(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																		"""
 																	format: "int64"
 																	type:   "integer"
@@ -36916,7 +38100,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																				description: """
 																					user is Optional: The owner UID of the created file.
 																					If specified, the item-level user field takes precedence over defaultUser.
-																					(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																					(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																					"""
 																				format: "int64"
 																				type:   "integer"
@@ -36934,7 +38118,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																name: {
 																	default: ""
 																	description: """
-																		Name of the referent.
+																		name of the referent.
 																		This field is effectively required, but due to backwards compatibility is
 																		allowed to be empty. Instances of this type with an empty value here are
 																		almost certainly wrong.
@@ -36953,19 +38137,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														downwardAPI: {
 															description: "downwardAPI information about the downwardAPI data to project"
 															properties: items: {
-																description: "Items is a list of DownwardAPIVolume file"
+																description: "items is a list of DownwardAPIVolume file"
 																items: {
 																	description: "DownwardAPIVolumeFile represents information to create the file containing the pod field"
 																	properties: {
 																		fieldRef: {
-																			description: "Required: Selects a field of the pod: only annotations, labels, name, namespace and uid are supported."
+																			description: "fieldRef selects a field of the pod: only annotations, labels, name, namespace and uid are supported. Required."
 																			properties: {
 																				apiVersion: {
-																					description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+																					description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 																					type:        "string"
 																				}
 																				fieldPath: {
-																					description: "Path of the field to select in the specified API version."
+																					description: "fieldPath is the path of the field to select in the specified API version."
 																					type:        "string"
 																				}
 																			}
@@ -36975,7 +38159,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																		}
 																		mode: {
 																			description: """
-																				Optional: mode bits used to set permissions on this file, must be an octal value
+																				mode is optional: mode bits used to set permissions on this file, must be an octal value
 																				between 0000 and 0777 or a decimal value between 0 and 511.
 																				YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
 																				If not specified, the volume defaultMode will be used.
@@ -36986,17 +38170,17 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																			type:   "integer"
 																		}
 																		path: {
-																			description: "Required: Path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
+																			description: "path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
 																			type:        "string"
 																		}
 																		resourceFieldRef: {
 																			description: """
-																				Selects a resource of the container: only resources limits and requests
+																				resourceFieldRef selects a resource of the container: only resources limits and requests
 																				(limits.cpu, limits.memory, requests.cpu and requests.memory) are currently supported.
 																				"""
 																			properties: {
 																				containerName: {
-																					description: "Container name: required for volumes, optional for env vars"
+																					description: "containerName is the name of the container: required for volumes, optional for env vars"
 																					type:        "string"
 																				}
 																				divisor: {
@@ -37005,12 +38189,15 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																					}, {
 																						type: "string"
 																					}]
-																					description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+																					description: """
+																						divisor optionally indicates how the resource from the container should be scaled.
+																						If unset or 0, the resource is not scaled (divisor is treated as 1).
+																						"""
 																					pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 																					"x-kubernetes-int-or-string": true
 																				}
 																				resource: {
-																					description: "Required: resource to select"
+																					description: "resource is the resource to select"
 																					type:        "string"
 																				}
 																			}
@@ -37022,7 +38209,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																			description: """
 																				user is Optional: The owner UID of the created file.
 																				If specified, the item-level user field takes precedence over defaultUser.
-																				(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																				(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																				"""
 																			format: "int64"
 																			type:   "integer"
@@ -37038,7 +38225,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														}
 														podCertificate: {
 															description: """
-																Projects an auto-rotating credential bundle (private key and certificate
+																podCertificate projects an auto-rotating credential bundle (private key and certificate
 																chain) that the pod can use either as a TLS client or server.
 
 																Kubelet generates a private key and uses it to send a
@@ -37076,7 +38263,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															properties: {
 																certificateChainPath: {
 																	description: """
-																		Write the certificate chain at this path in the projected volume.
+																		certificateChainPath is the path to write the certificate chain at this path in the projected volume.
 
 																		Most applications should use credentialBundlePath.  When using keyPath
 																		and certificateChainPath, your application needs to check that the key
@@ -37087,7 +38274,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																credentialBundlePath: {
 																	description: """
-																		Write the credential bundle at this path in the projected volume.
+																		credentialBundlePath is the path to write the credential bundle at in the projected volume.
 
 																		The credential bundle is a single file that contains multiple PEM blocks.
 																		The first PEM block is a PRIVATE KEY block, containing a PKCS#8 private
@@ -37105,7 +38292,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																keyPath: {
 																	description: """
-																		Write the key at this path in the projected volume.
+																		keyPath is the path to write the key at in the projected volume.
 
 																		Most applications should use credentialBundlePath.  When using keyPath
 																		and certificateChainPath, your application needs to check that the key
@@ -37116,10 +38303,12 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																}
 																keyType: {
 																	description: """
-																		The type of keypair Kubelet will generate for the pod.
+																		keyType is the type of keypair Kubelet will generate for the pod.
 
 																		Valid values are "RSA3072", "RSA4096", "ECDSAP256", "ECDSAP384",
-																		"ECDSAP521", and "ED25519".
+																		"ECDSAP521", "ED25519", "MLDSA44", "MLDSA65", and "MLDSA87".
+
+																		MLDSA key types are only allowed when the PodCertificateMLDSA feature gate is enabled.
 																		"""
 																	type: "string"
 																}
@@ -37145,14 +38334,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	type:   "integer"
 																}
 																signerName: {
-																	description: "Kubelet's generated CSRs will be addressed to this signer."
+																	description: "signerName is the name of the signer. Kubelet's generated CSRs will be addressed to this signer."
 																	type:        "string"
 																}
 																user: {
 																	description: """
 																		user is Optional: The owner UID of the created file.
 																		If specified, the item-level user field takes precedence over defaultUser.
-																		(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																		(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																		"""
 																	format: "int64"
 																	type:   "integer"
@@ -37228,7 +38417,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																				description: """
 																					user is Optional: The owner UID of the created file.
 																					If specified, the item-level user field takes precedence over defaultUser.
-																					(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																					(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																					"""
 																				format: "int64"
 																				type:   "integer"
@@ -37246,7 +38435,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																name: {
 																	default: ""
 																	description: """
-																		Name of the referent.
+																		name of the referent.
 																		This field is effectively required, but due to backwards compatibility is
 																		allowed to be empty. Instances of this type with an empty value here are
 																		almost certainly wrong.
@@ -37297,7 +38486,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	description: """
 																		user is Optional: The owner UID of the created file.
 																		If specified, the item-level user field takes precedence over defaultUser.
-																		(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																		(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																		"""
 																	format: "int64"
 																	type:   "integer"
@@ -37318,6 +38507,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									quobyte: {
 										description: """
 											quobyte represents a Quobyte mount on the host that shares a pod's lifetime.
+
 											Deprecated: Quobyte is deprecated and the in-tree quobyte type is no longer supported.
 											"""
 										properties: {
@@ -37371,6 +38561,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									rbd: {
 										description: """
 											rbd represents a Rados Block Device mount on the host that shares a pod's lifetime.
+
 											Deprecated: RBD is deprecated and the in-tree rbd type is no longer supported.
 											"""
 										properties: {
@@ -37435,7 +38626,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -37465,6 +38656,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									scaleIO: {
 										description: """
 											scaleIO represents a ScaleIO persistent volume attached and mounted on Kubernetes nodes.
+
 											Deprecated: ScaleIO is deprecated and the in-tree scaleIO type is no longer supported.
 											"""
 										properties: {
@@ -37501,7 +38693,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -37542,8 +38734,8 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										required: [
 											"gateway",
-											"secretRef",
 											"system",
+											"volumeName",
 										]
 										type: "object"
 									}
@@ -37570,7 +38762,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												description: """
 													defaultUser is Optional: The owner UID of the created files by default.
 													The defaultUser field is only used as a fallback when the item-level user field is unset.
-													(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+													(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 													"""
 												format: "int64"
 												type:   "integer"
@@ -37617,7 +38809,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															description: """
 																user is Optional: The owner UID of the created file.
 																If specified, the item-level user field takes precedence over defaultUser.
-																(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																"""
 															format: "int64"
 															type:   "integer"
@@ -37648,7 +38840,8 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									storageos: {
 										description: """
-											storageOS represents a StorageOS volume attached and mounted on Kubernetes nodes.
+											storageos represents a StorageOS volume attached and mounted on Kubernetes nodes.
+
 											Deprecated: StorageOS is deprecated and the in-tree storageos type is no longer supported.
 											"""
 										properties: {
@@ -37675,7 +38868,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												properties: name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -37705,11 +38898,13 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												type: "string"
 											}
 										}
-										type: "object"
+										required: ["volumeName"]
+										type:     "object"
 									}
 									vsphereVolume: {
 										description: """
 											vsphereVolume represents a vSphere volume attached and mounted on kubelets host machine.
+
 											Deprecated: VsphereVolume is deprecated. All operations for the in-tree vsphereVolume type
 											are redirected to the csi.vsphere.vmware.com CSI driver.
 											"""
@@ -37800,10 +38995,10 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 								description: "ReadinessProbe represents the readiness probe for the fluentd container."
 								properties: {
 									exec: {
-										description: "Exec specifies a command to execute in the container."
+										description: "exec specifies a command to execute in the container."
 										properties: command: {
 											description: """
-												Command is the command line to execute inside the container, the working directory for the
+												command is the command line to execute inside the container, the working directory for the
 												command  is root ('/') in the container's filesystem. The command is simply exec'd, it is
 												not run inside a shell, so traditional shell instructions ('|', etc) won't work. To use
 												a shell, you need to explicitly call out to that shell.
@@ -37817,14 +39012,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									failureThreshold: {
 										description: """
-											Minimum consecutive failures for the probe to be considered failed after having succeeded.
+											failureThreshold is the minimum consecutive failures for the probe to be considered failed after having succeeded.
 											Defaults to 3. Minimum value is 1.
 											"""
 										format: "int32"
 										type:   "integer"
 									}
 									grpc: {
-										description: "GRPC specifies a GRPC HealthCheckRequest."
+										description: "grpc specifies a GRPC HealthCheckRequest."
 										properties: {
 											mode: {
 												description: """
@@ -37836,14 +39031,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												type: "string"
 											}
 											port: {
-												description: "Port number of the gRPC service. Number must be in the range 1 to 65535."
+												description: "port is the number of the gRPC service. Number must be in the range 1 to 65535."
 												format:      "int32"
 												type:        "integer"
 											}
 											service: {
 												default: ""
 												description: """
-													Service is the name of the service to place in the gRPC HealthCheckRequest
+													service is the name of the service to place in the gRPC HealthCheckRequest
 													(see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
 
 													If this is not specified, the default behavior is defined by gRPC.
@@ -37855,29 +39050,29 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										type:     "object"
 									}
 									httpGet: {
-										description: "HTTPGet specifies an HTTP GET request to perform."
+										description: "httpGet specifies an HTTP GET request to perform."
 										properties: {
 											host: {
 												description: """
-													Host name to connect to, defaults to the pod IP. You probably want to set
+													host is the host name to connect to, defaults to the pod IP. You probably want to set
 													"Host" in httpHeaders instead.
 													"""
 												type: "string"
 											}
 											httpHeaders: {
-												description: "Custom headers to set in the request. HTTP allows repeated headers."
+												description: "httpHeaders are the custom headers to set in the request. HTTP allows repeated headers."
 												items: {
 													description: "HTTPHeader describes a custom header to be used in HTTP probes"
 													properties: {
 														name: {
 															description: """
-																The header field name.
+																name is the header field name.
 																This will be canonicalized upon output, so case-variant names will be understood as the same header.
 																"""
 															type: "string"
 														}
 														value: {
-															description: "The header field value"
+															description: "value is the header field value"
 															type:        "string"
 														}
 													}
@@ -37891,7 +39086,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												"x-kubernetes-list-type": "atomic"
 											}
 											path: {
-												description: "Path to access on the HTTP server."
+												description: "path is the path to access on the HTTP server."
 												type:        "string"
 											}
 											port: {
@@ -37901,7 +39096,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													type: "string"
 												}]
 												description: """
-													Name or number of the port to access on the container.
+													port is the name or number of the port to access on the container.
 													Number must be in the range 1 to 65535.
 													Name must be an IANA_SVC_NAME.
 													"""
@@ -37909,14 +39104,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											protocol: {
 												description: """
-													Protocol selects the wire protocol for the probe connection.
+													protocol selects the wire protocol for the probe connection.
 													Nil defaults to HTTP/1.1.
 													"""
 												type: "string"
 											}
 											scheme: {
 												description: """
-													Scheme to use for connecting to the host.
+													scheme is the scheme to use for connecting to the host.
 													Defaults to HTTP.
 													"""
 												type: "string"
@@ -37927,7 +39122,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									initialDelaySeconds: {
 										description: """
-											Number of seconds after the container has started before liveness probes are initiated.
+											initialDelaySeconds is the number of seconds after the container has started before liveness probes are initiated.
 											More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 											"""
 										format: "int32"
@@ -37935,7 +39130,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									periodSeconds: {
 										description: """
-											How often (in seconds) to perform the probe.
+											periodSeconds is how often (in seconds) to perform the probe.
 											Default to 10 seconds. Minimum value is 1.
 											"""
 										format: "int32"
@@ -37943,17 +39138,17 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									successThreshold: {
 										description: """
-											Minimum consecutive successes for the probe to be considered successful after having failed.
+											successThreshold is the minimum consecutive successes for the probe to be considered successful after having failed.
 											Defaults to 1. Must be 1 for liveness and startup. Minimum value is 1.
 											"""
 										format: "int32"
 										type:   "integer"
 									}
 									tcpSocket: {
-										description: "TCPSocket specifies a connection to a TCP port."
+										description: "tcpSocket specifies a connection to a TCP port."
 										properties: {
 											host: {
-												description: "Optional: Host name to connect to, defaults to the pod IP."
+												description: "host is the optional host name to connect to, defaults to the pod IP."
 												type:        "string"
 											}
 											port: {
@@ -37963,7 +39158,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													type: "string"
 												}]
 												description: """
-													Number or name of the port to access on the container.
+													port is the number or name of the port to access on the container.
 													Number must be in the range 1 to 65535.
 													Name must be an IANA_SVC_NAME.
 													"""
@@ -37975,7 +39170,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									terminationGracePeriodSeconds: {
 										description: """
-											Optional duration in seconds the pod needs to terminate gracefully upon probe failure.
+											terminationGracePeriodSeconds is the optional duration in seconds the pod needs to terminate gracefully upon probe failure.
 											The grace period is the duration in seconds after the processes running in the pod are sent
 											a termination signal and the time when the processes are forcibly halted with a kill signal.
 											Set this value longer than the expected cleanup time for your process.
@@ -37991,7 +39186,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									timeoutSeconds: {
 										description: """
-											Number of seconds after which the probe times out.
+											timeoutSeconds is the number of seconds after which the probe times out.
 											Defaults to 1 second. Minimum value is 1.
 											More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes
 											"""
@@ -38014,11 +39209,8 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 								properties: {
 									claims: {
 										description: """
-											Claims lists the names of resources, defined in spec.resourceClaims,
+											claims lists the names of resources, defined in spec.resourceClaims,
 											that are used by this container.
-
-											This field depends on the
-											DynamicResourceAllocation feature gate.
 
 											This field is immutable. It can only be set for containers.
 											"""
@@ -38027,7 +39219,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											properties: {
 												name: {
 													description: """
-														Name must match the name of one entry in pod.spec.resourceClaims of
+														name must match the name of one entry in pod.spec.resourceClaims of
 														the Pod where this field is used. It makes that resource available
 														inside a container.
 														"""
@@ -38035,7 +39227,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												}
 												request: {
 													description: """
-														Request is the name chosen for a request in the referenced claim.
+														request is the name chosen for a request in the referenced claim.
 														If empty, everything from the claim is made available, otherwise
 														only the result of this request.
 														"""
@@ -38060,8 +39252,12 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											"x-kubernetes-int-or-string": true
 										}
 										description: """
-											Limits describes the maximum amount of compute resources allowed.
-											More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+											limits describes the maximum amount of compute resources allowed.
+											For kubelet cgroup enforcement:
+											- cpu and memory: a limit of 0 is treated the same as an unspecified limit. If
+											  neither the container nor the pod specifies a limit, the resource is not limited.
+											- hugepages: an unspecified limit is treated the same as a limit of 0.
+											More details: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 											"""
 										type: "object"
 									}
@@ -38076,7 +39272,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											"x-kubernetes-int-or-string": true
 										}
 										description: """
-											Requests describes the minimum amount of compute resources required.
+											requests describes the minimum amount of compute resources required.
 											If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 											otherwise to an implementation-defined value. Requests cannot exceed Limits.
 											More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -38128,7 +39324,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									fsGroup: {
 										description: """
-											A special supplemental group that applies to all containers in a pod.
+											fsGroup is a special supplemental group that applies to all containers in a pod.
 											Some volume types allow the Kubelet to change the ownership of that volume
 											to be owned by the pod:
 
@@ -38156,7 +39352,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									runAsGroup: {
 										description: """
-											The GID to run the entrypoint of the container process.
+											runAsGroup is the GID to run the entrypoint of the container process.
 											Uses runtime default if unset.
 											May also be set in SecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence
@@ -38168,7 +39364,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									runAsNonRoot: {
 										description: """
-											Indicates that the container must run as a non-root user.
+											runAsNonRoot indicates that the container must run as a non-root user.
 											If true, the Kubelet will validate the image at runtime to ensure that it
 											does not run as UID 0 (root) and fail to start the container if it does.
 											If unset or false, no such validation will be performed.
@@ -38179,7 +39375,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									runAsUser: {
 										description: """
-											The UID to run the entrypoint of the container process.
+											runAsUser is the UID to run the entrypoint of the container process.
 											Defaults to user specified in image metadata if unspecified.
 											May also be set in SecurityContext.  If set in both SecurityContext and
 											PodSecurityContext, the value specified in SecurityContext takes precedence
@@ -38216,7 +39412,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									seLinuxOptions: {
 										description: """
-											The SELinux context to be applied to all containers.
+											seLinuxOptions is the SELinux context to be applied to all containers.
 											If unspecified, the container runtime will allocate a random SELinux context for each
 											container.  May also be set in SecurityContext.  If set in
 											both SecurityContext and PodSecurityContext, the value specified in SecurityContext
@@ -38225,19 +39421,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											"""
 										properties: {
 											level: {
-												description: "Level is SELinux level label that applies to the container."
+												description: "level is SELinux level label that applies to the container."
 												type:        "string"
 											}
 											role: {
-												description: "Role is a SELinux role label that applies to the container."
+												description: "role is a SELinux role label that applies to the container."
 												type:        "string"
 											}
 											type: {
-												description: "Type is a SELinux type label that applies to the container."
+												description: "type is a SELinux type label that applies to the container."
 												type:        "string"
 											}
 											user: {
-												description: "User is a SELinux user label that applies to the container."
+												description: "user is a SELinux user label that applies to the container."
 												type:        "string"
 											}
 										}
@@ -38245,7 +39441,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									seccompProfile: {
 										description: """
-											The seccomp options to use by the containers in this pod.
+											seccompProfile is the seccomp options to use by the containers in this pod.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
 										properties: {
@@ -38258,6 +39454,64 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													"""
 												type: "string"
 											}
+											oci: {
+												description: """
+													oci specifies a seccomp profile stored as an artifact in an OCI registry.
+													The container runtime merges the profile with a base profile, so the
+													effective profile permits an operation only if both permit it.
+													Must be set if type is "OCI". Must NOT be set for any other type.
+													This is an alpha field and requires enabling the SecurityProfileOCI feature gate.
+													"""
+												properties: {
+													baseProfile: {
+														description: """
+															baseProfile optionally specifies the base profile that the container
+															runtime merges with the OCI profile. The effective profile permits an
+															operation only if both permit it. When omitted, the container runtime
+															default profile is the base; a Localhost base profile takes its place.
+															"""
+														properties: {
+															localhostProfile: {
+																description: """
+																	localhostProfile indicates a base profile defined in a file on the node
+																	should be used. The profile must be preconfigured on the node to work.
+																	Must be a non-empty descending path, relative to the kubelet's configured seccomp profile location,
+																	of at most 4096 characters.
+																	Must be set if type is "Localhost". Must NOT be set for any other type.
+																	"""
+																type: "string"
+															}
+															type: {
+																description: """
+																	type indicates which kind of base profile will be applied.
+																	Valid options are:
+
+																	Localhost - a profile defined in a file on the node should be used.
+																	RuntimeDefault - the container runtime default profile should be used.
+																	"""
+																type: "string"
+															}
+														}
+														required: ["type"]
+														type:     "object"
+													}
+													ref: {
+														description: """
+															ref is the OCI reference of the profile.
+															It must be a digest-pinned reference in canonical form,
+															registry/repository@<algorithm>:<digest>, with the registry spelled out
+															(for example docker.io/library/profile, not profile or docker.io/profile).
+															Tags are rejected. The digest algorithm must be sha256, sha384, or sha512.
+															The maximum length is 1024 characters.
+															Pull secrets are assembled in the same way as for the container image by
+															looking up node credentials, service account image pull secrets, and pod spec image pull secrets.
+															"""
+														type: "string"
+													}
+												}
+												required: ["ref"]
+												type:     "object"
+											}
 											type: {
 												description: """
 													type indicates which kind of seccomp profile will be applied.
@@ -38266,6 +39520,10 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													Localhost - a profile defined in a file on the node should be used.
 													RuntimeDefault - the container runtime default profile should be used.
 													Unconfined - no profile should be applied.
+													OCI - a profile pulled from an OCI registry should be used, merged with a
+													base profile (see oci.baseProfile). Privileged containers cannot use it,
+													whether it is set on the container or inherited from the pod. This is an
+													alpha value and requires enabling the SecurityProfileOCI feature gate.
 													"""
 												type: "string"
 											}
@@ -38275,7 +39533,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									supplementalGroups: {
 										description: """
-											A list of groups applied to the first process run in each container, in
+											supplementalGroups is a list of groups applied to the first process run in each container, in
 											addition to the container's primary GID and fsGroup (if specified).  If
 											the SupplementalGroupsPolicy feature is enabled, the
 											supplementalGroupsPolicy field determines whether these are in addition
@@ -38294,17 +39552,16 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									supplementalGroupsPolicy: {
 										description: """
-											Defines how supplemental groups of the first container processes are calculated.
+											supplementalGroupsPolicy defines how supplemental groups of the first container processes are calculated.
 											Valid values are "Merge" and "Strict". If not specified, "Merge" is used.
-											(Alpha) Using the field requires the SupplementalGroupsPolicy feature gate to be enabled
-											and the container runtime must implement support for this feature.
+											The container runtime must implement support for this feature.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
 										type: "string"
 									}
 									sysctls: {
 										description: """
-											Sysctls hold a list of namespaced sysctls used for the pod. Pods with unsupported
+											sysctls hold a list of namespaced sysctls used for the pod. Pods with unsupported
 											sysctls (by the container runtime) might fail to launch.
 											Note that this field cannot be set when spec.os.name is windows.
 											"""
@@ -38312,11 +39569,11 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											description: "Sysctl defines a kernel parameter to be set"
 											properties: {
 												name: {
-													description: "Name of a property to set"
+													description: "name of a property to set"
 													type:        "string"
 												}
 												value: {
-													description: "Value of a property to set"
+													description: "value of a property to set"
 													type:        "string"
 												}
 											}
@@ -38331,7 +39588,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									}
 									windowsOptions: {
 										description: """
-											The Windows specific settings applied to all containers.
+											windowsOptions is the Windows specific settings applied to all containers.
 											If unspecified, the options within a container's SecurityContext will be used.
 											If set in both SecurityContext and PodSecurityContext, the value specified in SecurityContext takes precedence.
 											Note that this field cannot be set when spec.os.name is linux.
@@ -38339,19 +39596,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										properties: {
 											gmsaCredentialSpec: {
 												description: """
-													GMSACredentialSpec is where the GMSA admission webhook
+													gmsaCredentialSpec is where the GMSA admission webhook
 													(https://github.com/kubernetes-sigs/windows-gmsa) inlines the contents of the
 													GMSA credential spec named by the GMSACredentialSpecName field.
 													"""
 												type: "string"
 											}
 											gmsaCredentialSpecName: {
-												description: "GMSACredentialSpecName is the name of the GMSA credential spec to use."
+												description: "gmsaCredentialSpecName is the name of the GMSA credential spec to use."
 												type:        "string"
 											}
 											hostProcess: {
 												description: """
-													HostProcess determines if a container should be run as a 'Host Process' container.
+													hostProcess determines if a container should be run as a 'Host Process' container.
 													All of a Pod's containers must have the same effective HostProcess value
 													(it is not allowed to have a mix of HostProcess containers and non-HostProcess containers).
 													In addition, if HostProcess is true then HostNetwork must also be set to true.
@@ -38360,7 +39617,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											runAsUserName: {
 												description: """
-													The UserName in Windows to run the entrypoint of the container process.
+													runAsUserName is the UserName in Windows to run the entrypoint of the container process.
 													Defaults to the user specified in image metadata if unspecified.
 													May also be set in PodSecurityContext. If set in both SecurityContext and
 													PodSecurityContext, the value specified in SecurityContext takes precedence.
@@ -38418,21 +39675,21 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 									properties: {
 										effect: {
 											description: """
-												Effect indicates the taint effect to match. Empty means match all taint effects.
+												effect indicates the taint effect to match. Empty means match all taint effects.
 												When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.
 												"""
 											type: "string"
 										}
 										key: {
 											description: """
-												Key is the taint key that the toleration applies to. Empty means match all taint keys.
+												key is the taint key that the toleration applies to. Empty means match all taint keys.
 												If the key is empty, operator must be Exists; this combination means to match all values and all keys.
 												"""
 											type: "string"
 										}
 										operator: {
 											description: """
-												Operator represents a key's relationship to the value.
+												operator represents a key's relationship to the value.
 												Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal.
 												Exists is equivalent to wildcard for value, so that a pod can
 												tolerate all taints of a particular category.
@@ -38442,7 +39699,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										tolerationSeconds: {
 											description: """
-												TolerationSeconds represents the period of time the toleration (which must be
+												tolerationSeconds represents the period of time the toleration (which must be
 												of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default,
 												it is not set, which means tolerate the taint forever (do not evict). Zero and
 												negative values will be treated as 0 (evict immediately) by the system.
@@ -38452,7 +39709,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										value: {
 											description: """
-												Value is the taint value the toleration matches to.
+												value is the taint value the toleration matches to.
 												If the operator is Exists, the value should be empty, otherwise just a regular string.
 												"""
 											type: "string"
@@ -38495,7 +39752,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										metadata: {
 											description: """
-												Standard object's metadata.
+												metadata is the standard object metadata.
 												More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#metadata
 												"""
 											properties: {
@@ -38545,18 +39802,18 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: {
 														apiGroup: {
 															description: """
-																APIGroup is the group for the resource being referenced.
+																apiGroup is the group for the resource being referenced.
 																If APIGroup is not specified, the specified Kind must be in the core API group.
 																For any other third-party types, APIGroup is required.
 																"""
 															type: "string"
 														}
 														kind: {
-															description: "Kind is the type of resource being referenced"
+															description: "kind is the type of resource being referenced"
 															type:        "string"
 														}
 														name: {
-															description: "Name is the name of resource being referenced"
+															description: "name is the name of resource being referenced"
 															type:        "string"
 														}
 													}
@@ -38595,23 +39852,23 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: {
 														apiGroup: {
 															description: """
-																APIGroup is the group for the resource being referenced.
+																apiGroup is the group for the resource being referenced.
 																If APIGroup is not specified, the specified Kind must be in the core API group.
 																For any other third-party types, APIGroup is required.
 																"""
 															type: "string"
 														}
 														kind: {
-															description: "Kind is the type of resource being referenced"
+															description: "kind is the type of resource being referenced"
 															type:        "string"
 														}
 														name: {
-															description: "Name is the name of resource being referenced"
+															description: "name is the name of resource being referenced"
 															type:        "string"
 														}
 														namespace: {
 															description: """
-																Namespace is the namespace of resource being referenced
+																namespace is the namespace of resource being referenced
 																Note that when a namespace is specified, a gateway.networking.k8s.io/ReferenceGrant object is required in the referent namespace to allow that namespace's owner to accept the reference. See the ReferenceGrant documentation for details.
 																(Alpha) This field requires the CrossNamespaceVolumeDataSource feature gate to be enabled.
 																"""
@@ -38644,7 +39901,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																"x-kubernetes-int-or-string": true
 															}
 															description: """
-																Limits describes the maximum amount of compute resources allowed.
+																limits describes the maximum amount of compute resources allowed.
 																More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 																"""
 															type: "object"
@@ -38660,7 +39917,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																"x-kubernetes-int-or-string": true
 															}
 															description: """
-																Requests describes the minimum amount of compute resources required.
+																requests describes the minimum amount of compute resources required.
 																If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 																otherwise to an implementation-defined value. Requests cannot exceed Limits.
 																More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -38904,7 +40161,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															}
 															status: {
 																description: """
-																	Status is the status of the condition.
+																	status is the status of the condition.
 																	Can be True, False, Unknown.
 																	More info: https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/persistent-volume-claim-v1/#:~:text=state%20of%20pvc-,conditions.status,-(string)%2C%20required
 																	"""
@@ -38912,7 +40169,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															}
 															type: {
 																description: """
-																	Type is the type of the condition.
+																	type is the type of the condition.
 																	More info: https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/persistent-volume-claim-v1/#:~:text=set%20to%20%27ResizeStarted%27.-,PersistentVolumeClaimCondition,-contains%20details%20about
 																	"""
 																type: "string"
@@ -38939,16 +40196,22 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													description: """
 														healthStatus contains the latest controller-reported health information
 														for the volume bound to this claim.
+														This is an alpha field and requires enabling the CSIVolumeHealth feature gate.
 														"""
 													properties: {
 														healthConditions: {
 															description: """
-																conditions is the set of adverse conditions reported by
-																the CSI controller plugin. An empty list means no adverse condition.
-																At most 16 conditions may be reported.
+																healthConditions is the set of health conditions reported by
+																a CSI plugin. At most 16 conditions may be reported.
+																An empty list means the CSI driver either does not support volume health
+																or has not reported it yet. If the driver supports volume health and the
+																volume is healthy, a Healthy condition is reported.
 																"""
 															items: {
-																description: "VolumeHealthCondition represents an adverse health condition reported for a volume."
+																description: """
+																	VolumeHealthCondition represents a health condition reported for a volume.
+																	Both pod and PVC reuse this type to report volume health in their status fields.
+																	"""
 																properties: {
 																	message: {
 																		description: """
@@ -38968,10 +40231,21 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	status: {
 																		description: """
 																			status is the machine-parseable health category.
-																			Possible values:
+																			Possible values are:
+																			- "Unknown": the driver reported an unknown health status, or a status Kubernetes does not recognize. The volume must not be considered healthy.
 																			- "Inaccessible": the volume cannot be accessed.
 																			- "DataLoss": data loss has been detected on the volume.
 																			- "Degraded": the volume is functioning with reduced capability.
+																			- "Healthy": the volume is healthy.
+
+																			This field allows additional enum values to be added to VolumeHealthStatusType via CSI spec change.
+																			A future version of a CSI driver may emit health conditions that Kubernetes components are not aware of.
+
+																			A writer which does not know how to handle incoming new VolumeHealthStatusType may classify the status
+																			as unknown.
+
+																			A reader which does not know how to handle new VolumeHealthStatusType MUST only use it for health reporting
+																			purposes.
 																			"""
 																		type: "string"
 																	}
@@ -38990,9 +40264,12 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															"x-kubernetes-list-type": "map"
 														}
 														lastTransitionTime: {
-															description: "lastTransitionTime is when the current set of conditions first appeared."
-															format:      "date-time"
-															type:        "string"
+															description: """
+																lastTransitionTime is when the current set of (status, reason) pairs first appeared.
+																lastTransitionTime remains unchanged when only message associated with healthConditions change.
+																"""
+															format: "date-time"
+															type:   "string"
 														}
 													}
 													type: "object"
@@ -39023,8 +40300,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															type:        "string"
 														}
 													}
-													required: ["status"]
-													type:     "object"
+													type: "object"
 												}
 												phase: {
 													description: "phase represents the current phase of PersistentVolumeClaim."
@@ -39057,7 +40333,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											"x-kubernetes-list-type": "set"
 										}
 										mountPath: {
-											description: "Path within the container at which the volume should be mounted."
+											description: "mountPath is the path within the container at which the volume should be mounted."
 											type:        "string"
 										}
 										mountPropagation: {
@@ -39072,19 +40348,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											type: "string"
 										}
 										name: {
-											description: "This must match the Name of a Volume."
+											description: "name must match the Name of a Volume."
 											type:        "string"
 										}
 										readOnly: {
 											description: """
-												Mounted read-only if true, read-write otherwise (false or unspecified).
+												readOnly mounted read-only if true, read-write otherwise (false or unspecified).
 												Defaults to false.
 												"""
 											type: "boolean"
 										}
 										recursiveReadOnly: {
 											description: """
-												RecursiveReadOnly specifies whether read-only mounts should be handled
+												recursiveReadOnly specifies whether read-only mounts should be handled
 												recursively.
 
 												If ReadOnly is false, this field has no meaning and must be unspecified.
@@ -39105,14 +40381,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										subPath: {
 											description: """
-												Path within the volume from which the container's volume should be mounted.
+												subPath is the path within the volume from which the container's volume should be mounted.
 												Defaults to "" (volume's root).
 												"""
 											type: "string"
 										}
 										subPathExpr: {
 											description: """
-												Expanded path within the volume from which the container's volume should be mounted.
+												subPathExpr is the expanded path within the volume from which the container's volume should be mounted.
 												Behaves similarly to SubPath but environment variable references $(VAR_NAME) are expanded using the container's environment.
 												Defaults to "" (volume's root).
 												SubPathExpr and SubPath are mutually exclusive.
@@ -39137,6 +40413,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											description: """
 												awsElasticBlockStore represents an AWS Disk resource that is attached to a
 												kubelet's host machine and then exposed to the pod.
+
 												Deprecated: AWSElasticBlockStore is deprecated. All operations for the in-tree
 												awsElasticBlockStore type are redirected to the ebs.csi.aws.com CSI driver.
 												More info: https://kubernetes.io/docs/concepts/storage/volumes#awselasticblockstore
@@ -39182,6 +40459,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										azureDisk: {
 											description: """
 												azureDisk represents an Azure Data Disk mount on the host and bind mount to the pod.
+
 												Deprecated: AzureDisk is deprecated. All operations for the in-tree azureDisk type
 												are redirected to the disk.csi.azure.com CSI driver.
 												"""
@@ -39229,6 +40507,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										azureFile: {
 											description: """
 												azureFile represents an Azure File Service mount on the host and bind mount to the pod.
+
 												Deprecated: AzureFile is deprecated. All operations for the in-tree azureFile type
 												are redirected to the file.csi.azure.com CSI driver.
 												"""
@@ -39257,7 +40536,8 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										cephfs: {
 											description: """
-												cephFS represents a Ceph FS mount on the host that shares a pod's lifetime.
+												cephfs represents a Ceph FS mount on the host that shares a pod's lifetime.
+
 												Deprecated: CephFS is deprecated and the in-tree cephfs type is no longer supported.
 												"""
 											properties: {
@@ -39297,7 +40577,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -39322,6 +40602,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										cinder: {
 											description: """
 												cinder represents a cinder volume attached and mounted on kubelets host machine.
+
 												Deprecated: Cinder is deprecated. All operations for the in-tree cinder type
 												are redirected to the cinder.csi.openstack.org CSI driver.
 												More info: https://examples.k8s.io/mysql-cinder-pd/README.md
@@ -39352,7 +40633,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -39394,7 +40675,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
@@ -39441,7 +40722,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																description: """
 																	user is Optional: The owner UID of the created file.
 																	If specified, the item-level user field takes precedence over defaultUser.
-																	(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																	(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																	"""
 																format: "int64"
 																type:   "integer"
@@ -39459,7 +40740,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												name: {
 													default: ""
 													description: """
-														Name of the referent.
+														name of the referent.
 														This field is effectively required, but due to backwards compatibility is
 														allowed to be empty. Instances of this type with an empty value here are
 														almost certainly wrong.
@@ -39504,7 +40785,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -39539,7 +40820,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											properties: {
 												defaultMode: {
 													description: """
-														Optional: mode bits to use on created files by default. Must be a
+														defaultMode is mode bits to use on created files by default. Must be a
 														Optional: mode bits used to set permissions on created files by default.
 														Must be an octal value between 0000 and 0777 or a decimal value between 0 and 511.
 														YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
@@ -39555,25 +40836,25 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
 												}
 												items: {
-													description: "Items is a list of downward API volume file"
+													description: "items is a list of downward API volume file"
 													items: {
 														description: "DownwardAPIVolumeFile represents information to create the file containing the pod field"
 														properties: {
 															fieldRef: {
-																description: "Required: Selects a field of the pod: only annotations, labels, name, namespace and uid are supported."
+																description: "fieldRef selects a field of the pod: only annotations, labels, name, namespace and uid are supported. Required."
 																properties: {
 																	apiVersion: {
-																		description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+																		description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 																		type:        "string"
 																	}
 																	fieldPath: {
-																		description: "Path of the field to select in the specified API version."
+																		description: "fieldPath is the path of the field to select in the specified API version."
 																		type:        "string"
 																	}
 																}
@@ -39583,7 +40864,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															}
 															mode: {
 																description: """
-																	Optional: mode bits used to set permissions on this file, must be an octal value
+																	mode is optional: mode bits used to set permissions on this file, must be an octal value
 																	between 0000 and 0777 or a decimal value between 0 and 511.
 																	YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
 																	If not specified, the volume defaultMode will be used.
@@ -39594,17 +40875,17 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																type:   "integer"
 															}
 															path: {
-																description: "Required: Path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
+																description: "path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
 																type:        "string"
 															}
 															resourceFieldRef: {
 																description: """
-																	Selects a resource of the container: only resources limits and requests
+																	resourceFieldRef selects a resource of the container: only resources limits and requests
 																	(limits.cpu, limits.memory, requests.cpu and requests.memory) are currently supported.
 																	"""
 																properties: {
 																	containerName: {
-																		description: "Container name: required for volumes, optional for env vars"
+																		description: "containerName is the name of the container: required for volumes, optional for env vars"
 																		type:        "string"
 																	}
 																	divisor: {
@@ -39613,12 +40894,15 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																		}, {
 																			type: "string"
 																		}]
-																		description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+																		description: """
+																			divisor optionally indicates how the resource from the container should be scaled.
+																			If unset or 0, the resource is not scaled (divisor is treated as 1).
+																			"""
 																		pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 																		"x-kubernetes-int-or-string": true
 																	}
 																	resource: {
-																		description: "Required: resource to select"
+																		description: "resource is the resource to select"
 																		type:        "string"
 																	}
 																}
@@ -39630,7 +40914,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																description: """
 																	user is Optional: The owner UID of the created file.
 																	If specified, the item-level user field takes precedence over defaultUser.
-																	(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																	(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																	"""
 																format: "int64"
 																type:   "integer"
@@ -39723,7 +41007,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												"""
 											properties: volumeClaimTemplate: {
 												description: """
-													Will be used to create a stand-alone PVC to provision the volume.
+													volumeClaimTemplate will be used to create a stand-alone PVC to provision the volume.
 													The pod in which this EphemeralVolumeSource is embedded will be the
 													owner of the PVC, i.e. the PVC will be deleted together with the
 													pod.  The name of the PVC will be `<pod name>-<volume name>` where
@@ -39748,7 +41032,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												properties: {
 													metadata: {
 														description: """
-															May contain labels and annotations that will be copied into the PVC
+															metadata may contain labels and annotations that will be copied into the PVC
 															when creating it. No other fields are allowed and will be rejected during
 															validation.
 															"""
@@ -39772,7 +41056,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													}
 													spec: {
 														description: """
-															The specification for the PersistentVolumeClaim. The entire content is
+															spec is the specification for the PersistentVolumeClaim. The entire content is
 															copied unchanged into the PVC that gets created from this
 															template. The same fields as in a PersistentVolumeClaim
 															are also valid here.
@@ -39801,18 +41085,18 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																properties: {
 																	apiGroup: {
 																		description: """
-																			APIGroup is the group for the resource being referenced.
+																			apiGroup is the group for the resource being referenced.
 																			If APIGroup is not specified, the specified Kind must be in the core API group.
 																			For any other third-party types, APIGroup is required.
 																			"""
 																		type: "string"
 																	}
 																	kind: {
-																		description: "Kind is the type of resource being referenced"
+																		description: "kind is the type of resource being referenced"
 																		type:        "string"
 																	}
 																	name: {
-																		description: "Name is the name of resource being referenced"
+																		description: "name is the name of resource being referenced"
 																		type:        "string"
 																	}
 																}
@@ -39851,23 +41135,23 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																properties: {
 																	apiGroup: {
 																		description: """
-																			APIGroup is the group for the resource being referenced.
+																			apiGroup is the group for the resource being referenced.
 																			If APIGroup is not specified, the specified Kind must be in the core API group.
 																			For any other third-party types, APIGroup is required.
 																			"""
 																		type: "string"
 																	}
 																	kind: {
-																		description: "Kind is the type of resource being referenced"
+																		description: "kind is the type of resource being referenced"
 																		type:        "string"
 																	}
 																	name: {
-																		description: "Name is the name of resource being referenced"
+																		description: "name is the name of resource being referenced"
 																		type:        "string"
 																	}
 																	namespace: {
 																		description: """
-																			Namespace is the namespace of resource being referenced
+																			namespace is the namespace of resource being referenced
 																			Note that when a namespace is specified, a gateway.networking.k8s.io/ReferenceGrant object is required in the referent namespace to allow that namespace's owner to accept the reference. See the ReferenceGrant documentation for details.
 																			(Alpha) This field requires the CrossNamespaceVolumeDataSource feature gate to be enabled.
 																			"""
@@ -39900,7 +41184,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																			"x-kubernetes-int-or-string": true
 																		}
 																		description: """
-																			Limits describes the maximum amount of compute resources allowed.
+																			limits describes the maximum amount of compute resources allowed.
 																			More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
 																			"""
 																		type: "object"
@@ -39916,7 +41200,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																			"x-kubernetes-int-or-string": true
 																		}
 																		description: """
-																			Requests describes the minimum amount of compute resources required.
+																			requests describes the minimum amount of compute resources required.
 																			If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
 																			otherwise to an implementation-defined value. Requests cannot exceed Limits.
 																			More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
@@ -40022,7 +41306,8 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												required: ["spec"]
 												type:     "object"
 											}
-											type: "object"
+											required: ["volumeClaimTemplate"]
+											type:     "object"
 										}
 										fc: {
 											description: "fc represents a Fibre Channel resource that is attached to a kubelet's host machine and then exposed to the pod."
@@ -40069,6 +41354,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											description: """
 												flexVolume represents a generic volume resource that is
 												provisioned/attached using an exec based plugin.
+
 												Deprecated: FlexVolume is deprecated. Consider using a CSIDriver instead.
 												"""
 											properties: {
@@ -40107,7 +41393,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -40125,6 +41411,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										flocker: {
 											description: """
 												flocker represents a Flocker volume attached to a kubelet's host machine. This depends on the Flocker control service being running.
+
 												Deprecated: Flocker is deprecated and the in-tree flocker type is no longer supported.
 												"""
 											properties: {
@@ -40146,6 +41433,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											description: """
 												gcePersistentDisk represents a GCE Disk resource that is attached to a
 												kubelet's host machine and then exposed to the pod.
+
 												Deprecated: GCEPersistentDisk is deprecated. All operations for the in-tree
 												gcePersistentDisk type are redirected to the pd.csi.storage.gke.io CSI driver.
 												More info: https://kubernetes.io/docs/concepts/storage/volumes#gcepersistentdisk
@@ -40193,6 +41481,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										gitRepo: {
 											description: """
 												gitRepo represents a git repository at a particular revision.
+
 												Deprecated: GitRepo is deprecated. To provision a container with a git repo, mount an
 												EmptyDir into an InitContainer that clones the repo using git, then mount the EmptyDir
 												into the Pod's container.
@@ -40222,6 +41511,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										glusterfs: {
 											description: """
 												glusterfs represents a Glusterfs mount on the host that shares a pod's lifetime.
+
 												Deprecated: Glusterfs is deprecated and the in-tree glusterfs type is no longer supported.
 												"""
 											properties: {
@@ -40300,7 +41590,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											properties: {
 												pullPolicy: {
 													description: """
-														Policy for pulling OCI objects. Possible values are:
+														pullPolicy is the policy for pulling OCI objects. Possible values are:
 														Always: the kubelet always attempts to pull the reference. Container creation will fail If the pull fails.
 														Never: the kubelet never pulls the reference and only uses a local image or artifact. Container creation will fail if the reference isn't present.
 														IfNotPresent: the kubelet pulls if the reference isn't already present on disk. Container creation will fail if the reference isn't present and the pull fails.
@@ -40310,7 +41600,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 												}
 												reference: {
 													description: """
-														Required: Image or artifact reference to be used.
+														reference is required: Image or artifact reference to be used.
 														Behaves in the same way as pod.spec.containers[*].image.
 														Pull secrets will be assembled in the same way as for the container image by looking up node credentials, SA image pull secrets, and pod spec image pull secrets.
 														More info: https://kubernetes.io/docs/concepts/containers/images
@@ -40392,7 +41682,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -40413,7 +41703,6 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											required: [
 												"iqn",
-												"lun",
 												"targetPortal",
 											]
 											type: "object"
@@ -40463,7 +41752,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										persistentVolumeClaim: {
 											description: """
-												persistentVolumeClaimVolumeSource represents a reference to a
+												persistentVolumeClaim represents a reference to a
 												PersistentVolumeClaim in the same namespace.
 												More info: https://kubernetes.io/docs/concepts/storage/persistent-volumes#persistentvolumeclaims
 												"""
@@ -40489,6 +41778,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										photonPersistentDisk: {
 											description: """
 												photonPersistentDisk represents a PhotonController persistent disk attached and mounted on kubelets host machine.
+
 												Deprecated: PhotonPersistentDisk is deprecated and the in-tree photonPersistentDisk type is no longer supported.
 												"""
 											properties: {
@@ -40511,13 +41801,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										portworxVolume: {
 											description: """
 												portworxVolume represents a portworx volume attached and mounted on kubelets host machine.
+
 												Deprecated: PortworxVolume is deprecated. All operations for the in-tree portworxVolume type
 												are redirected to the pxd.portworx.com CSI driver.
 												"""
 											properties: {
 												fsType: {
 													description: """
-														fSType represents the filesystem type to mount
+														fsType represents the filesystem type to mount
 														Must be a filesystem type supported by the host operating system.
 														Ex. "ext4", "xfs". Implicitly inferred to be "ext4" if unspecified.
 														"""
@@ -40557,7 +41848,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
@@ -40575,7 +41866,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 														properties: {
 															clusterTrustBundle: {
 																description: """
-																	ClusterTrustBundle allows a pod to access the `.spec.trustBundle` field
+																	clusterTrustBundle allows a pod to access the `.spec.trustBundle` field
 																	of ClusterTrustBundle objects in an auto-updating file.
 
 																	Alpha, gated by the ClusterTrustBundleProjection feature gate.
@@ -40592,7 +41883,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																properties: {
 																	labelSelector: {
 																		description: """
-																			Select all ClusterTrustBundles that match this label selector.  Only has
+																			labelSelector selects all ClusterTrustBundles that match this label selector.  Only has
 																			effect if signerName is set.  Mutually-exclusive with name.  If unset,
 																			interpreted as "match nothing".  If set but empty, interpreted as "match
 																			everything".
@@ -40653,14 +41944,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	}
 																	name: {
 																		description: """
-																			Select a single ClusterTrustBundle by object name.  Mutually-exclusive
+																			name selects a single ClusterTrustBundle by object name.  Mutually-exclusive
 																			with signerName and labelSelector.
 																			"""
 																		type: "string"
 																	}
 																	optional: {
 																		description: """
-																			If true, don't block pod startup if the referenced ClusterTrustBundle(s)
+																			optional indicates that if true, don't block pod startup if the referenced ClusterTrustBundle(s)
 																			aren't available.  If using name, then the named ClusterTrustBundle is
 																			allowed not to exist.  If using signerName, then the combination of
 																			signerName and labelSelector is allowed to match zero
@@ -40669,12 +41960,12 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																		type: "boolean"
 																	}
 																	path: {
-																		description: "Relative path from the volume root to write the bundle."
+																		description: "path is the relative path from the volume root to write the bundle."
 																		type:        "string"
 																	}
 																	signerName: {
 																		description: """
-																			Select all ClusterTrustBundles that match this signer name.
+																			signerName selects all ClusterTrustBundles that match this signer name.
 																			Mutually-exclusive with name.  The contents of all selected
 																			ClusterTrustBundles will be unified and deduplicated.
 																			"""
@@ -40684,7 +41975,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																		description: """
 																			user is Optional: The owner UID of the created file.
 																			If specified, the item-level user field takes precedence over defaultUser.
-																			(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																			(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																			"""
 																		format: "int64"
 																		type:   "integer"
@@ -40738,7 +42029,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																					description: """
 																						user is Optional: The owner UID of the created file.
 																						If specified, the item-level user field takes precedence over defaultUser.
-																						(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																						(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																						"""
 																					format: "int64"
 																					type:   "integer"
@@ -40756,7 +42047,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -40775,19 +42066,19 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															downwardAPI: {
 																description: "downwardAPI information about the downwardAPI data to project"
 																properties: items: {
-																	description: "Items is a list of DownwardAPIVolume file"
+																	description: "items is a list of DownwardAPIVolume file"
 																	items: {
 																		description: "DownwardAPIVolumeFile represents information to create the file containing the pod field"
 																		properties: {
 																			fieldRef: {
-																				description: "Required: Selects a field of the pod: only annotations, labels, name, namespace and uid are supported."
+																				description: "fieldRef selects a field of the pod: only annotations, labels, name, namespace and uid are supported. Required."
 																				properties: {
 																					apiVersion: {
-																						description: #"Version of the schema the FieldPath is written in terms of, defaults to "v1"."#
+																						description: #"apiVersion is the version of the schema the FieldPath is written in terms of, defaults to "v1"."#
 																						type:        "string"
 																					}
 																					fieldPath: {
-																						description: "Path of the field to select in the specified API version."
+																						description: "fieldPath is the path of the field to select in the specified API version."
 																						type:        "string"
 																					}
 																				}
@@ -40797,7 +42088,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																			}
 																			mode: {
 																				description: """
-																					Optional: mode bits used to set permissions on this file, must be an octal value
+																					mode is optional: mode bits used to set permissions on this file, must be an octal value
 																					between 0000 and 0777 or a decimal value between 0 and 511.
 																					YAML accepts both octal and decimal values, JSON requires decimal values for mode bits.
 																					If not specified, the volume defaultMode will be used.
@@ -40808,17 +42099,17 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																				type:   "integer"
 																			}
 																			path: {
-																				description: "Required: Path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
+																				description: "path is  the relative path name of the file to be created. Must not be absolute or contain the '..' path. Must be utf-8 encoded. The first item of the relative path must not start with '..'"
 																				type:        "string"
 																			}
 																			resourceFieldRef: {
 																				description: """
-																					Selects a resource of the container: only resources limits and requests
+																					resourceFieldRef selects a resource of the container: only resources limits and requests
 																					(limits.cpu, limits.memory, requests.cpu and requests.memory) are currently supported.
 																					"""
 																				properties: {
 																					containerName: {
-																						description: "Container name: required for volumes, optional for env vars"
+																						description: "containerName is the name of the container: required for volumes, optional for env vars"
 																						type:        "string"
 																					}
 																					divisor: {
@@ -40827,12 +42118,15 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																						}, {
 																							type: "string"
 																						}]
-																						description:                  #"Specifies the output format of the exposed resources, defaults to "1""#
+																						description: """
+																							divisor optionally indicates how the resource from the container should be scaled.
+																							If unset or 0, the resource is not scaled (divisor is treated as 1).
+																							"""
 																						pattern:                      #"^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$"#
 																						"x-kubernetes-int-or-string": true
 																					}
 																					resource: {
-																						description: "Required: resource to select"
+																						description: "resource is the resource to select"
 																						type:        "string"
 																					}
 																				}
@@ -40844,7 +42138,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																				description: """
 																					user is Optional: The owner UID of the created file.
 																					If specified, the item-level user field takes precedence over defaultUser.
-																					(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																					(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																					"""
 																				format: "int64"
 																				type:   "integer"
@@ -40860,7 +42154,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 															}
 															podCertificate: {
 																description: """
-																	Projects an auto-rotating credential bundle (private key and certificate
+																	podCertificate projects an auto-rotating credential bundle (private key and certificate
 																	chain) that the pod can use either as a TLS client or server.
 
 																	Kubelet generates a private key and uses it to send a
@@ -40898,7 +42192,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																properties: {
 																	certificateChainPath: {
 																		description: """
-																			Write the certificate chain at this path in the projected volume.
+																			certificateChainPath is the path to write the certificate chain at this path in the projected volume.
 
 																			Most applications should use credentialBundlePath.  When using keyPath
 																			and certificateChainPath, your application needs to check that the key
@@ -40909,7 +42203,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	}
 																	credentialBundlePath: {
 																		description: """
-																			Write the credential bundle at this path in the projected volume.
+																			credentialBundlePath is the path to write the credential bundle at in the projected volume.
 
 																			The credential bundle is a single file that contains multiple PEM blocks.
 																			The first PEM block is a PRIVATE KEY block, containing a PKCS#8 private
@@ -40927,7 +42221,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	}
 																	keyPath: {
 																		description: """
-																			Write the key at this path in the projected volume.
+																			keyPath is the path to write the key at in the projected volume.
 
 																			Most applications should use credentialBundlePath.  When using keyPath
 																			and certificateChainPath, your application needs to check that the key
@@ -40938,10 +42232,12 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	}
 																	keyType: {
 																		description: """
-																			The type of keypair Kubelet will generate for the pod.
+																			keyType is the type of keypair Kubelet will generate for the pod.
 
 																			Valid values are "RSA3072", "RSA4096", "ECDSAP256", "ECDSAP384",
-																			"ECDSAP521", and "ED25519".
+																			"ECDSAP521", "ED25519", "MLDSA44", "MLDSA65", and "MLDSA87".
+
+																			MLDSA key types are only allowed when the PodCertificateMLDSA feature gate is enabled.
 																			"""
 																		type: "string"
 																	}
@@ -40967,14 +42263,14 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																		type:   "integer"
 																	}
 																	signerName: {
-																		description: "Kubelet's generated CSRs will be addressed to this signer."
+																		description: "signerName is the name of the signer. Kubelet's generated CSRs will be addressed to this signer."
 																		type:        "string"
 																	}
 																	user: {
 																		description: """
 																			user is Optional: The owner UID of the created file.
 																			If specified, the item-level user field takes precedence over defaultUser.
-																			(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																			(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																			"""
 																		format: "int64"
 																		type:   "integer"
@@ -41050,7 +42346,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																					description: """
 																						user is Optional: The owner UID of the created file.
 																						If specified, the item-level user field takes precedence over defaultUser.
-																						(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																						(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																						"""
 																					format: "int64"
 																					type:   "integer"
@@ -41068,7 +42364,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -41119,7 +42415,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																		description: """
 																			user is Optional: The owner UID of the created file.
 																			If specified, the item-level user field takes precedence over defaultUser.
-																			(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																			(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																			"""
 																		format: "int64"
 																		type:   "integer"
@@ -41140,6 +42436,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										quobyte: {
 											description: """
 												quobyte represents a Quobyte mount on the host that shares a pod's lifetime.
+
 												Deprecated: Quobyte is deprecated and the in-tree quobyte type is no longer supported.
 												"""
 											properties: {
@@ -41193,6 +42490,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										rbd: {
 											description: """
 												rbd represents a Rados Block Device mount on the host that shares a pod's lifetime.
+
 												Deprecated: RBD is deprecated and the in-tree rbd type is no longer supported.
 												"""
 											properties: {
@@ -41257,7 +42555,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -41287,6 +42585,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										scaleIO: {
 											description: """
 												scaleIO represents a ScaleIO persistent volume attached and mounted on Kubernetes nodes.
+
 												Deprecated: ScaleIO is deprecated and the in-tree scaleIO type is no longer supported.
 												"""
 											properties: {
@@ -41323,7 +42622,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -41364,8 +42663,8 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 											}
 											required: [
 												"gateway",
-												"secretRef",
 												"system",
+												"volumeName",
 											]
 											type: "object"
 										}
@@ -41392,7 +42691,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													description: """
 														defaultUser is Optional: The owner UID of the created files by default.
 														The defaultUser field is only used as a fallback when the item-level user field is unset.
-														(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+														(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 														"""
 													format: "int64"
 													type:   "integer"
@@ -41439,7 +42738,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 																description: """
 																	user is Optional: The owner UID of the created file.
 																	If specified, the item-level user field takes precedence over defaultUser.
-																	(Alpha) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
+																	(Beta) This field requires the AtomicWriteVolumeUserFields feature gate to be enabled.
 																	"""
 																format: "int64"
 																type:   "integer"
@@ -41470,7 +42769,8 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 										}
 										storageos: {
 											description: """
-												storageOS represents a StorageOS volume attached and mounted on Kubernetes nodes.
+												storageos represents a StorageOS volume attached and mounted on Kubernetes nodes.
+
 												Deprecated: StorageOS is deprecated and the in-tree storageos type is no longer supported.
 												"""
 											properties: {
@@ -41497,7 +42797,7 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													properties: name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -41527,11 +42827,13 @@ customresourcedefinition: "fluentds.fluentd.fluent.io": {
 													type: "string"
 												}
 											}
-											type: "object"
+											required: ["volumeName"]
+											type:     "object"
 										}
 										vsphereVolume: {
 											description: """
 												vsphereVolume represents a vSphere volume attached and mounted on kubelets host machine.
+
 												Deprecated: VsphereVolume is deprecated. All operations for the in-tree vsphereVolume type
 												are redirected to the csi.vsphere.vmware.com CSI driver.
 												"""
@@ -41739,13 +43041,13 @@ customresourcedefinition: "inputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -41754,7 +43056,7 @@ customresourcedefinition: "inputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -41774,13 +43076,13 @@ customresourcedefinition: "inputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -41789,7 +43091,7 @@ customresourcedefinition: "inputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -41876,13 +43178,13 @@ customresourcedefinition: "inputs.fluentd.fluent.io": {
 																description: "Selects a key of a secret in the pod's namespace"
 																properties: {
 																	key: {
-																		description: "The key of the secret to select from.  Must be a valid secret key."
+																		description: "key is the key of the secret to select from.  Must be a valid secret key."
 																		type:        "string"
 																	}
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -41891,7 +43193,7 @@ customresourcedefinition: "inputs.fluentd.fluent.io": {
 																		type: "string"
 																	}
 																	optional: {
-																		description: "Specify whether the Secret or its key must be defined"
+																		description: "optional specifies whether the Secret or its key must be defined"
 																		type:        "boolean"
 																	}
 																}
@@ -41911,13 +43213,13 @@ customresourcedefinition: "inputs.fluentd.fluent.io": {
 																description: "Selects a key of a secret in the pod's namespace"
 																properties: {
 																	key: {
-																		description: "The key of the secret to select from.  Must be a valid secret key."
+																		description: "key is the key of the secret to select from.  Must be a valid secret key."
 																		type:        "string"
 																	}
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -41926,7 +43228,7 @@ customresourcedefinition: "inputs.fluentd.fluent.io": {
 																		type: "string"
 																	}
 																	optional: {
-																		description: "Specify whether the Secret or its key must be defined"
+																		description: "optional specifies whether the Secret or its key must be defined"
 																		type:        "boolean"
 																	}
 																}
@@ -42952,13 +44254,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -42967,7 +44269,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -43021,13 +44323,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -43036,7 +44338,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -43077,6 +44379,403 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 								]
 								type: "object"
 							}
+							azureKusto: {
+								description: "AzureKusto defines AzureKusto Output Configuration"
+								properties: {
+									authType: {
+										description: """
+											Authentication method, defaults to service_principal.
+											service_principal requires tenantID, clientID and clientSecret.
+											managed_identity requires clientID, set to system for a system-assigned identity or to the client ID of a user-assigned identity.
+											workload_identity requires tenantID and clientID, and reads the federated token from workloadIdentityTokenFile.
+											"""
+										enum: [
+											"service_principal",
+											"managed_identity",
+											"workload_identity",
+										]
+										type: "string"
+									}
+									azureKustoBufferKey: {
+										description: """
+											Name of the subdirectory of bufferDir that holds the buffer files of this output, defaults to key.
+											Set a different value on each azureKusto output with buffering enabled.
+											"""
+										type: "string"
+									}
+									blobUriLength: {
+										description: "Length of the random string in the names of the blobs created when unifyTag is enabled, defaults to 64."
+										format:      "int32"
+										minimum:     1
+										type:        "integer"
+									}
+									bufferDir: {
+										description: """
+											Directory of the buffer files, defaults to /tmp/fluent-bit/azure-kusto/.
+											To keep the files across pod restarts, mount a volume through the volumes and volumesMounts of the FluentBit resource and point bufferDir to it.
+											"""
+										type: "string"
+									}
+									bufferFileDeleteEarly: {
+										description: "Delete a buffer file as soon as its blob is uploaded, before its ingestion is queued, defaults to false."
+										type:        "boolean"
+									}
+									bufferingEnabled: {
+										description: """
+											Buffer the records in files under bufferDir and ingest a file when it reaches uploadFileSize or is older than uploadTimeout,
+											defaults to false.
+											"""
+										type: "boolean"
+									}
+									clientID: {
+										description: "Client ID of the Microsoft Entra application or of the managed identity."
+										minLength:   1
+										type:        "string"
+									}
+									clientSecret: {
+										description: "Client secret of the Microsoft Entra application, used by service_principal."
+										properties: valueFrom: {
+											description: "ValueSource defines how to find a value's key."
+											properties: secretKeyRef: {
+												description: "Selects a key of a secret in the pod's namespace"
+												properties: {
+													key: {
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
+														type:        "string"
+													}
+													name: {
+														default: ""
+														description: """
+															name of the referent.
+															This field is effectively required, but due to backwards compatibility is
+															allowed to be empty. Instances of this type with an empty value here are
+															almost certainly wrong.
+															More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+															"""
+														type: "string"
+													}
+													optional: {
+														description: "optional specifies whether the Secret or its key must be defined"
+														type:        "boolean"
+													}
+												}
+												required:                ["key"]
+												type:                    "object"
+												"x-kubernetes-map-type": "atomic"
+											}
+											type: "object"
+										}
+										type: "object"
+									}
+									compressionEnabled: {
+										description: "Gzip the payload sent to the cluster, defaults to true."
+										type:        "boolean"
+									}
+									databaseName: {
+										description: "Name of the database."
+										minLength:   1
+										type:        "string"
+									}
+									deleteOnMaxUploadError: {
+										description: "Delete a buffer file that is given up after schedulerMaxRetries instead of keeping it on disk, defaults to false."
+										type:        "boolean"
+									}
+									includeTagKey: {
+										description: "Add the tag of the record to the ingested JSON under tagKey, defaults to true."
+										type:        "boolean"
+									}
+									includeTimeKey: {
+										description: "Add the timestamp of the record to the ingested JSON under timeKey, defaults to true."
+										type:        "boolean"
+									}
+									ingestionEndpoint: {
+										description: "Ingestion endpoint of the cluster, e.g. https://ingest-mycluster.eastus.kusto.windows.net."
+										pattern:     #"^https://\S+$"#
+										type:        "string"
+									}
+									ingestionEndpointConnectTimeout: {
+										description: "Timeout for connecting to the ingestion endpoint and the storage resources, e.g. 60 or 1m, defaults to 60 seconds."
+										pattern:     #"^\d+(s|m|h|d)?$"#
+										type:        "string"
+									}
+									ingestionMappingReference: {
+										description: "Name of a JSON ingestion mapping of the table that maps the ingested JSON to the table columns."
+										type:        "string"
+									}
+									ingestionResourcesRefreshInterval: {
+										description: "Interval for refreshing the ingestion resources of the cluster, e.g. 3600 or 1h, defaults to 3600 seconds."
+										pattern:     #"^\d+(s|m|h|d)?$"#
+										type:        "string"
+									}
+									ioTimeout: {
+										description: "I/O timeout of the requests to Azure when buffering is enabled, e.g. 60s, defaults to 60s."
+										pattern:     #"^\d+(s|m|h|d)?$"#
+										type:        "string"
+									}
+									logKey: {
+										description: "Key that holds the record in the ingested JSON, defaults to log."
+										type:        "string"
+									}
+									networking: {
+										description: "Include fluentbit networking options for this output-plugin"
+										properties: {
+											DNSMode: {
+												description: "Select the primary DNS connection type (TCP or UDP)."
+												enum: [
+													"TCP",
+													"UDP",
+												]
+												type: "string"
+											}
+											DNSPreferIPv4: {
+												description: "Prioritize IPv4 DNS results when trying to establish a connection."
+												type:        "boolean"
+											}
+											DNSPreferIPv6: {
+												description: "Prioritize IPv6 DNS results when trying to establish a connection."
+												type:        "boolean"
+											}
+											DNSResolver: {
+												description: "Select the primary DNS resolver type (LEGACY or ASYNC)."
+												enum: [
+													"LEGACY",
+													"ASYNC",
+												]
+												type: "string"
+											}
+											connectTimeout: {
+												description: "Set maximum time expressed in seconds to wait for a TCP connection to be established, this include the TLS handshake time."
+												format:      "int32"
+												type:        "integer"
+											}
+											connectTimeoutLogError: {
+												description: "On connection timeout, specify if it should log an error. When disabled, the timeout is logged as a debug message."
+												type:        "boolean"
+											}
+											ioTimeout: {
+												description: "Set maximum time a connection can stay idle while assigned."
+												format:      "int32"
+												type:        "integer"
+											}
+											keepalive: {
+												description: "Enable or disable connection keepalive support. Accepts string enum values: on / off."
+												enum: [
+													"on",
+													"off",
+												]
+												type: "string"
+											}
+											keepaliveIdleTimeout: {
+												description: "Set maximum time expressed in seconds for an idle keepalive connection."
+												format:      "int32"
+												type:        "integer"
+											}
+											keepaliveMaxRecycle: {
+												description: "Set maximum number of times a keepalive connection can be used before it is retired."
+												format:      "int32"
+												type:        "integer"
+											}
+											maxWorkerConnections: {
+												description: "Set maximum number of TCP connections that can be established per worker."
+												format:      "int32"
+												type:        "integer"
+											}
+											proxyEnvIgnore: {
+												description: "Ignore the environment variables HTTP_PROXY, HTTPS_PROXY and NO_PROXY when set."
+												type:        "boolean"
+											}
+											sourceAddress: {
+												description: "Specify network address to bind for data traffic."
+												type:        "string"
+											}
+											tcpKeepalive: {
+												description: "Enable or disable Keepalive support. Accepts string enum values: on / off."
+												enum: [
+													"on",
+													"off",
+												]
+												type: "string"
+											}
+											tcpKeepaliveInterval: {
+												description: "Interval between TCP keepalive probes when no response is received on a keepidle probe."
+												format:      "int32"
+												type:        "integer"
+											}
+											tcpKeepaliveProbes: {
+												description: "Number of unacknowledged probes to consider a connection dead."
+												format:      "int32"
+												type:        "integer"
+											}
+											tcpKeepaliveTime: {
+												description: "Interval between the last data packet sent and the first TCP keepalive probe."
+												format:      "int32"
+												type:        "integer"
+											}
+										}
+										type: "object"
+									}
+									schedulerMaxRetries: {
+										description: "Number of failed attempts to ingest a buffer file after which it is given up, see deleteOnMaxUploadError, defaults to 3."
+										format:      "int32"
+										minimum:     1
+										type:        "integer"
+									}
+									storeDirLimitSize: {
+										description: "Maximum size of the buffer directory, defaults to 8G."
+										pattern:     #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+										type:        "string"
+									}
+									tableName: {
+										description: "Name of the table the records are ingested into."
+										minLength:   1
+										type:        "string"
+									}
+									tagKey: {
+										description: "Key that holds the tag when includeTagKey is enabled, defaults to tag."
+										type:        "string"
+									}
+									tenantID: {
+										description: "Microsoft Entra tenant ID of the application."
+										minLength:   1
+										type:        "string"
+									}
+									timeKey: {
+										description: "Key that holds the timestamp when includeTimeKey is enabled, defaults to timestamp."
+										type:        "string"
+									}
+									tls: {
+										description: "TLS settings of the connections to Azure. TLS is always enabled for this output."
+										properties: {
+											caFile: {
+												description: "Absolute path to CA certificate file"
+												type:        "string"
+											}
+											caPath: {
+												description: "Absolute path to scan for certificate files"
+												type:        "string"
+											}
+											crtFile: {
+												description: "Absolute path to Certificate file"
+												type:        "string"
+											}
+											debug: {
+												description: """
+													Set TLS debug verbosity level.
+													It accept the following values: 0 (No debug), 1 (Error), 2 (State change), 3 (Informational) and 4 Verbose
+													"""
+												enum: [
+													0,
+													1,
+													2,
+													3,
+													4,
+												]
+												format: "int32"
+												type:   "integer"
+											}
+											keyFile: {
+												description: "Absolute path to private Key file"
+												type:        "string"
+											}
+											keyPassword: {
+												description: "Optional password for tls.key_file file"
+												properties: valueFrom: {
+													description: "ValueSource defines how to find a value's key."
+													properties: secretKeyRef: {
+														description: "Selects a key of a secret in the pod's namespace"
+														properties: {
+															key: {
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
+																type:        "string"
+															}
+															name: {
+																default: ""
+																description: """
+																	name of the referent.
+																	This field is effectively required, but due to backwards compatibility is
+																	allowed to be empty. Instances of this type with an empty value here are
+																	almost certainly wrong.
+																	More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+																	"""
+																type: "string"
+															}
+															optional: {
+																description: "optional specifies whether the Secret or its key must be defined"
+																type:        "boolean"
+															}
+														}
+														required:                ["key"]
+														type:                    "object"
+														"x-kubernetes-map-type": "atomic"
+													}
+													type: "object"
+												}
+												type: "object"
+											}
+											verify: {
+												description: "Force certificate validation"
+												type:        "boolean"
+											}
+											vhost: {
+												description: "Hostname to be used for TLS SNI extension"
+												type:        "string"
+											}
+										}
+										type: "object"
+									}
+									totalLimitSize: {
+										description: "Limit of disk space the chunks of this output can use when filesystem storage is enabled, e.g. 5G."
+										pattern:     #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+										type:        "string"
+									}
+									unifyTag: {
+										description: """
+											Buffer the records of all tags in a single file instead of one file per tag, defaults to true.
+											When enabled, the blobs are named with a random string of blobUriLength characters instead of the encoded tag.
+											"""
+										type: "boolean"
+									}
+									uploadFileSize: {
+										description: "Size at which a buffer file is ingested, from 1M to 4G, defaults to 200M."
+										pattern:     #"^\d+(k|K|KB|kb|m|M|MB|mb|g|G|GB|gb)?$"#
+										type:        "string"
+									}
+									uploadTimeout: {
+										description: "Ingest a buffer file once it is older than this, even if it hasn't reached uploadFileSize, e.g. 30m, defaults to 30m."
+										pattern:     #"^\d+(s|m|h|d)?$"#
+										type:        "string"
+									}
+									workers: {
+										description: "Number of dedicated threads for this output, defaults to 0, so the records are flushed in the main thread."
+										format:      "int32"
+										minimum:     0
+										type:        "integer"
+									}
+									workloadIdentityTokenFile: {
+										description: """
+											Path of the federated token used by workload_identity,
+											defaults to /var/run/secrets/azure/tokens/azure-identity-token where the Azure Workload Identity webhook mounts it.
+											"""
+										type: "string"
+									}
+								}
+								required: [
+									"databaseName",
+									"ingestionEndpoint",
+									"tableName",
+								]
+								type: "object"
+								"x-kubernetes-validations": [{
+									message: "tenantID, clientID and clientSecret are required when authType is service_principal"
+									rule:    "(has(self.authType) && self.authType != 'service_principal') || (has(self.tenantID) && has(self.clientID) && has(self.clientSecret))"
+								}, {
+									message: "clientID is required when authType is managed_identity, set it to system for a system-assigned identity"
+									rule:    "!has(self.authType) || self.authType != 'managed_identity' || has(self.clientID)"
+								}, {
+									message: "tenantID and clientID are required when authType is workload_identity"
+									rule:    "!has(self.authType) || self.authType != 'workload_identity' || (has(self.tenantID) && has(self.clientID))"
+								}]
+							}
 							azureLogAnalytics: {
 								description: "AzureLogAnalytics defines AzureLogAnalytics Output Configuration"
 								properties: {
@@ -43088,13 +44787,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -43103,7 +44802,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -43131,13 +44830,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -43146,7 +44845,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -43188,13 +44887,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -43203,7 +44902,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -43381,13 +45080,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -43396,7 +45095,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -43480,13 +45179,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -43495,7 +45194,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -43546,13 +45245,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -43561,7 +45260,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -43605,13 +45304,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -43620,7 +45319,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -43640,13 +45339,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -43655,7 +45354,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -43894,13 +45593,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -43909,7 +45608,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -44198,13 +45897,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -44213,7 +45912,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -44309,13 +46008,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -44324,7 +46023,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -44359,13 +46058,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -44374,7 +46073,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -44581,13 +46280,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -44596,7 +46295,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -44691,13 +46390,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -44706,7 +46405,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -44726,13 +46425,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -44741,7 +46440,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -44928,13 +46627,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -44943,7 +46642,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -45009,13 +46708,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -45024,7 +46723,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -45044,13 +46743,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -45059,7 +46758,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -45079,13 +46778,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -45094,7 +46793,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -45274,13 +46973,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -45289,7 +46988,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -45374,13 +47073,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 													description: "Selects a key of a secret in the pod's namespace"
 													properties: {
 														key: {
-															description: "The key of the secret to select from.  Must be a valid secret key."
+															description: "key is the key of the secret to select from.  Must be a valid secret key."
 															type:        "string"
 														}
 														name: {
 															default: ""
 															description: """
-																Name of the referent.
+																name of the referent.
 																This field is effectively required, but due to backwards compatibility is
 																allowed to be empty. Instances of this type with an empty value here are
 																almost certainly wrong.
@@ -45389,7 +47088,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 															type: "string"
 														}
 														optional: {
-															description: "Specify whether the Secret or its key must be defined"
+															description: "optional specifies whether the Secret or its key must be defined"
 															type:        "boolean"
 														}
 													}
@@ -45529,13 +47228,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -45544,7 +47243,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -45579,13 +47278,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -45594,7 +47293,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -45614,13 +47313,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -45629,7 +47328,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -45812,13 +47511,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -45827,7 +47526,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -45888,13 +47587,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -45903,7 +47602,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -46022,13 +47721,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -46037,7 +47736,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -46057,13 +47756,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -46072,7 +47771,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -46311,13 +48010,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -46326,7 +48025,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -46408,13 +48107,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -46423,7 +48122,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -46443,13 +48142,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -46458,7 +48157,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -46644,13 +48343,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -46659,7 +48358,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -46749,13 +48448,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -46764,7 +48463,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -46784,13 +48483,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -46799,7 +48498,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -46966,13 +48665,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -46981,7 +48680,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -47281,13 +48980,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -47296,7 +48995,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -47415,13 +49114,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -47430,7 +49129,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -47450,13 +49149,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -47465,7 +49164,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -47597,13 +49296,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -47612,7 +49311,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -47666,13 +49365,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -47681,7 +49380,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -47788,13 +49487,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -47803,7 +49502,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -47823,13 +49522,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 												description: "Selects a key of a secret in the pod's namespace"
 												properties: {
 													key: {
-														description: "The key of the secret to select from.  Must be a valid secret key."
+														description: "key is the key of the secret to select from.  Must be a valid secret key."
 														type:        "string"
 													}
 													name: {
 														default: ""
 														description: """
-															Name of the referent.
+															name of the referent.
 															This field is effectively required, but due to backwards compatibility is
 															allowed to be empty. Instances of this type with an empty value here are
 															almost certainly wrong.
@@ -47838,7 +49537,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														type: "string"
 													}
 													optional: {
-														description: "Specify whether the Secret or its key must be defined"
+														description: "optional specifies whether the Secret or its key must be defined"
 														type:        "boolean"
 													}
 												}
@@ -48105,13 +49804,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -48120,7 +49819,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -48338,13 +50037,13 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -48353,7 +50052,7 @@ customresourcedefinition: "outputs.fluentbit.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -48687,13 +50386,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -48702,7 +50401,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -48722,13 +50421,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -48737,7 +50436,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -48840,13 +50539,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -48855,7 +50554,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -48991,13 +50690,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -49006,7 +50705,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -49026,13 +50725,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -49041,7 +50740,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -49064,13 +50763,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -49079,7 +50778,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -49148,13 +50847,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -49163,7 +50862,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -49236,13 +50935,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -49251,7 +50950,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -49298,13 +50997,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -49313,7 +51012,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -49333,13 +51032,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -49348,7 +51047,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -49371,13 +51070,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -49386,7 +51085,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -49467,13 +51166,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -49482,7 +51181,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -49555,13 +51254,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -49570,7 +51269,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -49764,13 +51463,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -49779,7 +51478,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -49799,13 +51498,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -49814,7 +51513,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -49870,13 +51569,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																	description: "Selects a key of a secret in the pod's namespace"
 																	properties: {
 																		key: {
-																			description: "The key of the secret to select from.  Must be a valid secret key."
+																			description: "key is the key of the secret to select from.  Must be a valid secret key."
 																			type:        "string"
 																		}
 																		name: {
 																			default: ""
 																			description: """
-																				Name of the referent.
+																				name of the referent.
 																				This field is effectively required, but due to backwards compatibility is
 																				allowed to be empty. Instances of this type with an empty value here are
 																				almost certainly wrong.
@@ -49885,7 +51584,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																			type: "string"
 																		}
 																		optional: {
-																			description: "Specify whether the Secret or its key must be defined"
+																			description: "optional specifies whether the Secret or its key must be defined"
 																			type:        "boolean"
 																		}
 																	}
@@ -49921,13 +51620,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																	description: "Selects a key of a secret in the pod's namespace"
 																	properties: {
 																		key: {
-																			description: "The key of the secret to select from.  Must be a valid secret key."
+																			description: "key is the key of the secret to select from.  Must be a valid secret key."
 																			type:        "string"
 																		}
 																		name: {
 																			default: ""
 																			description: """
-																				Name of the referent.
+																				name of the referent.
 																				This field is effectively required, but due to backwards compatibility is
 																				allowed to be empty. Instances of this type with an empty value here are
 																				almost certainly wrong.
@@ -49936,7 +51635,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																			type: "string"
 																		}
 																		optional: {
-																			description: "Specify whether the Secret or its key must be defined"
+																			description: "optional specifies whether the Secret or its key must be defined"
 																			type:        "boolean"
 																		}
 																	}
@@ -50023,13 +51722,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -50038,7 +51737,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -50074,13 +51773,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																		description: "Selects a key of a secret in the pod's namespace"
 																		properties: {
 																			key: {
-																				description: "The key of the secret to select from.  Must be a valid secret key."
+																				description: "key is the key of the secret to select from.  Must be a valid secret key."
 																				type:        "string"
 																			}
 																			name: {
 																				default: ""
 																				description: """
-																					Name of the referent.
+																					name of the referent.
 																					This field is effectively required, but due to backwards compatibility is
 																					allowed to be empty. Instances of this type with an empty value here are
 																					almost certainly wrong.
@@ -50089,7 +51788,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																				type: "string"
 																			}
 																			optional: {
-																				description: "Specify whether the Secret or its key must be defined"
+																				description: "optional specifies whether the Secret or its key must be defined"
 																				type:        "boolean"
 																			}
 																		}
@@ -50203,13 +51902,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																description: "Selects a key of a secret in the pod's namespace"
 																properties: {
 																	key: {
-																		description: "The key of the secret to select from.  Must be a valid secret key."
+																		description: "key is the key of the secret to select from.  Must be a valid secret key."
 																		type:        "string"
 																	}
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -50218,7 +51917,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																		type: "string"
 																	}
 																	optional: {
-																		description: "Specify whether the Secret or its key must be defined"
+																		description: "optional specifies whether the Secret or its key must be defined"
 																		type:        "boolean"
 																	}
 																}
@@ -50238,13 +51937,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																description: "Selects a key of a secret in the pod's namespace"
 																properties: {
 																	key: {
-																		description: "The key of the secret to select from.  Must be a valid secret key."
+																		description: "key is the key of the secret to select from.  Must be a valid secret key."
 																		type:        "string"
 																	}
 																	name: {
 																		default: ""
 																		description: """
-																			Name of the referent.
+																			name of the referent.
 																			This field is effectively required, but due to backwards compatibility is
 																			allowed to be empty. Instances of this type with an empty value here are
 																			almost certainly wrong.
@@ -50253,7 +51952,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																		type: "string"
 																	}
 																	optional: {
-																		description: "Specify whether the Secret or its key must be defined"
+																		description: "optional specifies whether the Secret or its key must be defined"
 																		type:        "boolean"
 																	}
 																}
@@ -50496,13 +52195,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -50511,7 +52210,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -50531,13 +52230,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -50546,7 +52245,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -50613,13 +52312,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -50628,7 +52327,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -50700,13 +52399,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -50715,7 +52414,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -50826,13 +52525,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -50841,7 +52540,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -50958,13 +52657,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -50973,7 +52672,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -51015,13 +52714,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -51030,7 +52729,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
@@ -51054,13 +52753,13 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 														description: "Selects a key of a secret in the pod's namespace"
 														properties: {
 															key: {
-																description: "The key of the secret to select from.  Must be a valid secret key."
+																description: "key is the key of the secret to select from.  Must be a valid secret key."
 																type:        "string"
 															}
 															name: {
 																default: ""
 																description: """
-																	Name of the referent.
+																	name of the referent.
 																	This field is effectively required, but due to backwards compatibility is
 																	allowed to be empty. Instances of this type with an empty value here are
 																	almost certainly wrong.
@@ -51069,7 +52768,7 @@ customresourcedefinition: "outputs.fluentd.fluent.io": {
 																type: "string"
 															}
 															optional: {
-																description: "Specify whether the Secret or its key must be defined"
+																description: "optional specifies whether the Secret or its key must be defined"
 																type:        "boolean"
 															}
 														}
